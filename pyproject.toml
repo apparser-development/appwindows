@@ -8,7 +8,7 @@ build-backend = "mesonpy"
 [project]
 dependencies = ["numpy >= 2.0"]
 name = "appwindows"
-version = "1.3.2"
+version = "2.0.0"
 authors = [
     { name = "Terochkin A.S", email = "apparser.development@gmail.com" },
 ]
