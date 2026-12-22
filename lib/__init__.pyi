@@ -9,7 +9,7 @@ import numpy.typing
 import typing
 from . import exceptions
 from . import geometry
-__all__: list[str] = ['Finder', 'Window', 'exceptions', 'geometry', 'get_finder']
+__all__: list[str] = ['Finder', 'Window', 'Displays', 'Display', 'exceptions', 'geometry', 'get_finder', 'get_displays']
 class Finder:
     """
     Interface for finding application windows
@@ -150,6 +150,7 @@ class Window:
         Raises:
             appwindows.exceptions.WindowDoesNotValidException: If window is invalid
         """
+    @typing.overload
     def move(self, point: geometry.Point) -> None:
         """
         Move window to specified position
@@ -160,6 +161,11 @@ class Window:
         Raises:
             appwindows.exceptions.WindowDoesNotValidException: If window is invalid
         """
+    @typing.overload
+    def move(self, point: geometry.RelativePoint) -> None:
+        """Move relative to the virtual desktop work area containing the window."""
+
+    @typing.overload
     def resize(self, size: geometry.Size) -> None:
         """
         Resize the window
@@ -168,9 +174,13 @@ class Window:
             size (appwindows.geometry.Size): New window dimensions
         
         Raises:
-            appwindows.exceptions.InvalidSizeError: If size is invalid    
+            appwindows.exceptions.InvalidSizeException: If size is invalid
             appwindows.exceptions.WindowDoesNotValidException: If window is invalid
         """
+    @typing.overload
+    def resize(self, size: geometry.RelativeSize) -> None:
+        """Resize relative to the virtual desktop work area containing the window."""
+
     def set_fullscreen(self, is_maximize: bool) -> None:
         """
         Maximize or restore the window
@@ -212,3 +222,21 @@ def get_finder() -> Finder:
     Returns:
         Finder: Instance of window finder interface
     """
+
+class Display:
+    """Display work area information."""
+    @property
+    def desktop_id(self) -> typing.Optional[str]: ...
+    @property
+    def work_origin(self) -> geometry.Point: ...
+    @property
+    def work_size(self) -> geometry.Size: ...
+
+class Displays:
+    """Virtual desktop controls."""
+    def get_display(self, window: Window) -> Display: ...
+    def get_desktop_ids(self) -> list[str]: ...
+    def move_window_to_desktop(self, window: Window, desktop_id: str) -> None: ...
+
+def get_displays() -> Displays:
+    """Get virtual desktop controls."""

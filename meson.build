@@ -31,10 +31,11 @@ appwindows_sources = files(
     'src/appwindows.cc',
     'src/core/bind.cc',
     'src/core/platform.cc',
-    'src/core/geometry/size.cc',
-    'src/core/geometry/point.cc',
+    'src/core/base_window.cc',
     'src/core/geometry/absolute/point.cc',
     'src/core/geometry/absolute/size.cc',
+    'src/core/geometry/relative/point.cc',
+    'src/core/geometry/relative/size.cc',
     'src/core/geometry/bind_geometry.cc',
     'src/core/exceptions/bind_exceptions.cc'
 )
@@ -47,12 +48,15 @@ if host_machine.system() == 'windows'
     appwindows_sources += files(
         'src/windows/window.getters.cc',
         'src/windows/window.setters.cc',
+        'src/windows/displays.cc',
         'src/windows/finder.cc'
     )
     appwindows_inc = [appwindows_inc, include_directories('src/windows')]
     platform_args = ['-DWINDOWS_USED=1', '-DNOMINMAX']
     cpp = meson.get_compiler('cpp')
-    platform_deps += [cpp.find_library('user32'), cpp.find_library('gdi32')]
+    platform_deps += [cpp.find_library('user32'), cpp.find_library('gdi32'),
+                      cpp.find_library('ole32'), cpp.find_library('uuid'),
+                      cpp.find_library('advapi32')]
 
 elif host_machine.system() == 'linux'
     x11_dep = dependency('x11', required: false)
@@ -61,6 +65,7 @@ elif host_machine.system() == 'linux'
         appwindows_sources += files(
             'src/x_server/window.getters.cc',
             'src/x_server/window.setters.cc',
+            'src/x_server/displays.cc',
             'src/x_server/finder.cc'
         )
         appwindows_inc = [appwindows_inc, include_directories('src/x_server')]
@@ -74,6 +79,7 @@ elif host_machine.system() == 'darwin'
     appwindows_sources += files(
         'src/macos/window.setters.mm',
         'src/macos/window.getters.mm',
+        'src/macos/displays.mm',
         'src/macos/finder.mm'
     )
     appwindows_inc = [appwindows_inc, include_directories('src/macos')]

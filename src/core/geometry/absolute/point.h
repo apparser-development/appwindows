@@ -4,7 +4,7 @@
 
 namespace appwindows::core {
 
-class AbsolutePoint final : public Point {
+class AbsolutePoint final : public Point<int> {
  public:
   AbsolutePoint(int x, int y);
   AbsolutePoint operator+(const AbsolutePoint& other) const;

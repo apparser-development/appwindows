@@ -33,8 +33,8 @@ std::unique_ptr<std::string> WindowWindows::get_title() const {
 
 std::unique_ptr<core::QuadPoints> WindowWindows::get_points() {
   if (!*is_valid()) throw core::exceptions::WindowDoesNotValidException();
-  RECT rect;
-  GetWindowRect(*window_, &rect);
+  RECT rect{};
+  if (!GetWindowRect(*window_, &rect)) return nullptr;
   auto points = std::make_unique<core::QuadPoints>(
       core::AbsolutePoint{static_cast<int>(rect.left), static_cast<int>(rect.top)},
       core::AbsolutePoint{static_cast<int>(rect.right), static_cast<int>(rect.top)},

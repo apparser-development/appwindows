@@ -22,9 +22,11 @@ PYBIND11_MODULE(appwindows, m) {
 
   appwindows::core::bind_window(m);
   appwindows::core::bind_finder(m);
+  appwindows::core::bind_displays(m);
 
   m.def("get_finder", &appwindows::get_finder,
         "Get the window finder instance\n\n"
         "Returns:\n"
         "    Finder: Instance of window finder interface");
+  m.def("get_displays", &appwindows::get_displays, "Get virtual desktop controls.");
 }

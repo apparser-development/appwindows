@@ -4,7 +4,7 @@ classes for work with geometry
 from __future__ import annotations
 import typing
 
-__all__: list[str] = ['Point', 'QuadPoints', 'Size']
+__all__: list[str] = ['Point', 'QuadPoints', 'Size', 'RelativePoint', 'RelativeSize']
 
 
 class Point:
@@ -149,3 +149,43 @@ class Size:
         """
         Width dimension
         """
+
+
+class RelativePoint:
+    """A point with finite relative coordinates."""
+
+    __hash__: typing.ClassVar[None] = None
+
+    def __init__(self, x: float, y: float) -> None: ...
+    def __eq__(self, other: RelativePoint) -> bool: ...
+    def __str__(self) -> str: ...
+
+    def to_absolute(self, reference_size: Size, origin: Point = ...) -> Point:
+        """Scale by reference_size, round to pixels, and add origin (default 0, 0)."""
+
+    @property
+    def x(self) -> float: ...
+
+    @property
+    def y(self) -> float: ...
+
+
+class RelativeSize:
+    """Finite relative dimensions."""
+
+    __hash__: typing.ClassVar[None] = None
+
+    def __init__(self, width: float, height: float) -> None: ...
+    def __eq__(self, other: RelativeSize) -> bool: ...
+    def __str__(self) -> str: ...
+
+    def to_absolute(self, reference_size: Size) -> Size:
+        """Scale by reference_size and round to pixels. Raises InvalidSizeException
+        if either resulting dimension is non-positive.
+        """
+
+    @property
+    def width(self) -> float: ...
+
+    @property
+    def height(self) -> float: ...

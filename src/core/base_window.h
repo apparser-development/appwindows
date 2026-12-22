@@ -9,6 +9,8 @@
 #include "geometry/absolute/point.h"
 #include "geometry/quad_points.h"
 #include "geometry/absolute/size.h"
+#include "geometry/relative/point.h"
+#include "geometry/relative/size.h"
 
 namespace py = pybind11;
 
@@ -31,6 +33,8 @@ class Window {
   virtual void set_fullscreen(bool is_fullscreen) = 0;
   virtual void resize(AbsoluteSize size) = 0;
   virtual void move(AbsolutePoint point) = 0;
+  void resize(const RelativeSize& size);
+  void move(const RelativePoint& point);
   virtual void close() = 0;
   virtual void to_foreground() = 0;
   virtual void to_background() = 0;

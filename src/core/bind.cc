@@ -7,10 +7,27 @@
 #include "./exceptions/window_does_not_valid.h"
 #include "base_finder.h"
 #include "base_window.h"
+#include "base_display.h"
 
 namespace py = pybind11;
 
 namespace appwindows::core {
+
+void bind_displays(py::module &m) {
+  py::class_<Display>(m, "Display", "Virtual desktop work area information")
+      .def_readonly("desktop_id", &Display::desktop_id)
+      .def_readonly("work_origin", &Display::work_origin)
+      .def_readonly("work_size", &Display::work_size);
+  py::class_<Displays, std::shared_ptr<Displays>>(m, "Displays", "Virtual desktop controls")
+      .def("get_display", &Displays::get_display,
+           "Get the virtual desktop containing a window (current Space on macOS).",
+           py::arg("window"))
+      .def("get_desktop_ids", &Displays::get_desktop_ids,
+           "Get virtual desktop IDs. Raises NotImplementedError on macOS.")
+      .def("move_window_to_desktop", &Displays::move_window_to_desktop,
+           "Move a window to a virtual desktop. Raises NotImplementedError on macOS.",
+           py::arg("window"), py::arg("desktop_id"));
+}
 
 void bind_window(py::module &m) {
   py::class_<Window, std::shared_ptr<Window>>(
@@ -136,15 +153,17 @@ void bind_window(py::module &m) {
            "    appwindows.exceptions.WindowDoesNotValidException: If window "
            "is invalid",
            py::arg("is_maximize"))
-      .def("resize", &Window::resize,
+      .def("resize", py::overload_cast<AbsoluteSize>(&Window::resize),
            "Resize the window\n\n"
            "Args:\n"
            "    size (appwindows.geometry.Size): New window dimensions\n\n"
            "Raises:\n"
-           "    appwindows.exceptions.InvalidSizeError: If size is invalid"
+           "    appwindows.exceptions.InvalidSizeException: If size is invalid\n"
            "    appwindows.exceptions.WindowDoesNotValidException: If window is invalid",
            py::arg("size"))
-      .def("move", &Window::move,
+      .def("resize", py::overload_cast<const RelativeSize&>(&Window::resize),
+           "Resize the window relative to the virtual desktop work area", py::arg("size"))
+      .def("move", py::overload_cast<AbsolutePoint>(&Window::move),
            "Move window to specified position\n\n"
            "Args:\n"
            "    point (appwindows.geometry.Point): New window position\n\n"
@@ -152,6 +171,8 @@ void bind_window(py::module &m) {
            "    appwindows.exceptions.WindowDoesNotValidException: If window "
            "is invalid",
            py::arg("point"))
+      .def("move", py::overload_cast<const RelativePoint&>(&Window::move),
+           "Move window relative to the virtual desktop work area", py::arg("point"))
       .def("close", &Window::close,
            "Request that the window close. The "
            "request may be ignored by the application.");

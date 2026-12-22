@@ -33,25 +33,25 @@ std::unique_ptr<bool> WindowXServer::is_valid() const {
 
 std::unique_ptr<core::QuadPoints> WindowXServer::get_points() {
   if (!*is_valid()) throw core::exceptions::WindowDoesNotValidException();
-  auto display = FinderXServer::open_display();
+  std::unique_ptr<Display, decltype(&XCloseDisplay)> display(
+      FinderXServer::open_display(), &XCloseDisplay);
+  ScopedXErrorHandler errors(display.get());
   XWindowAttributes attrs;
-  if (!XGetWindowAttributes(display, window_, &attrs)) {
-    XCloseDisplay(display);
-    return nullptr;
-  }
-  XWindow root = XDefaultRootWindow(display);
+  const bool valid = XGetWindowAttributes(display.get(), window_, &attrs) != 0;
+  errors.sync();
+  if (!valid || errors.error_code() != 0) return nullptr;
+  XWindow root = XDefaultRootWindow(display.get());
   XWindow tmp;
   int x, y;
-  if (!XTranslateCoordinates(display, window_, root, 0, 0, &x, &y, &tmp)) {
-    XCloseDisplay(display);
-    return nullptr;
-  }
+  const bool translated = XTranslateCoordinates(display.get(), window_, root,
+                                                 0, 0, &x, &y, &tmp) != 0;
+  errors.sync();
+  if (!translated || errors.error_code() != 0) return nullptr;
   auto points = std::make_unique<core::QuadPoints>(
       core::AbsolutePoint{x, y},
       core::AbsolutePoint{x + attrs.width, y},
       core::AbsolutePoint{x + attrs.width, y + attrs.height},
       core::AbsolutePoint{x, y + attrs.height});
-  XCloseDisplay(display);
   return points;
 }
 

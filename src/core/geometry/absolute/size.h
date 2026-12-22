@@ -4,7 +4,7 @@
 
 namespace appwindows::core {
 
-class AbsoluteSize final : public Size {
+class AbsoluteSize final : public Size<int> {
  public:
   AbsoluteSize(int width, int height);
 

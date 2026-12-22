@@ -8,5 +8,6 @@ namespace appwindows::core {
 
 void bind_window(py::module &m);
 void bind_finder(py::module &m);
+void bind_displays(py::module &m);
 
 }  // namespace appwindows::core

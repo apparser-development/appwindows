@@ -13,6 +13,7 @@ namespace appwindows::x_server {
 class WindowXServer final : public core::Window {
  public:
   explicit WindowXServer(WindowX window);
+  [[nodiscard]] WindowX get_native_window() const { return window_; }
   [[nodiscard]] std::unique_ptr<core::QuadPoints> get_points() override;
   [[nodiscard]] std::unique_ptr<core::AbsoluteSize> get_size() const override;
   [[nodiscard]] std::unique_ptr<std::string> get_title() const override;

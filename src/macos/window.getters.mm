@@ -61,15 +61,16 @@ std::unique_ptr<core::QuadPoints> WindowMacOS::get_points() {
       window_ref_, CFSTR("AXPosition"), &position_value);
   if (position_error != kAXErrorSuccess) {
     if (position_value) CFRelease(position_value);
-    if (position_error != kAXErrorSuccess) handle_error(position_error);
+    handle_error(position_error);
   }
   CGPoint position = {0, 0};
+  const bool valid_position = position_value &&
+      CFGetTypeID(position_value) == AXValueGetTypeID() &&
+      AXValueGetValue(static_cast<AXValueRef>(position_value),
+                      static_cast<AXValueType>(kAXValueCGPointType), &position);
+  if (position_value) CFRelease(position_value);
+  if (!valid_position) return nullptr;
   auto size = get_size();
-  if (position_value && CFGetTypeID(position_value) == AXValueGetTypeID())
-    AXValueGetValue(static_cast<AXValueRef>(position_value),
-                    static_cast<AXValueType>(kAXValueCGPointType),
-                    &position);
-  CFRelease(position_value);
   return std::make_unique<core::QuadPoints>(
 			core::AbsolutePoint(static_cast<int>(position.x),
         				static_cast<int>(position.y)),
