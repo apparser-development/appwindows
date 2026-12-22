@@ -36,38 +36,38 @@ std::unique_ptr<core::QuadPoints> WindowWindows::get_points() {
   RECT rect;
   GetWindowRect(*window_, &rect);
   auto points = std::make_unique<core::QuadPoints>(
-      core::Point{static_cast<int>(rect.left), static_cast<int>(rect.top)},
-      core::Point{static_cast<int>(rect.right), static_cast<int>(rect.top)},
-      core::Point{static_cast<int>(rect.right), static_cast<int>(rect.bottom)},
-      core::Point{static_cast<int>(rect.left), static_cast<int>(rect.bottom)});
+      core::AbsolutePoint{static_cast<int>(rect.left), static_cast<int>(rect.top)},
+      core::AbsolutePoint{static_cast<int>(rect.right), static_cast<int>(rect.top)},
+      core::AbsolutePoint{static_cast<int>(rect.right), static_cast<int>(rect.bottom)},
+      core::AbsolutePoint{static_cast<int>(rect.left), static_cast<int>(rect.bottom)});
   return points;
 }
 
-std::unique_ptr<core::Size> WindowWindows::get_size() const {
+std::unique_ptr<core::AbsoluteSize> WindowWindows::get_size() const {
   if (!*is_valid()) throw core::exceptions::WindowDoesNotValidException();
   RECT rect;
   GetWindowRect(*window_, &rect);
-  return std::make_unique<core::Size>(rect.right - rect.left,
+  return std::make_unique<core::AbsoluteSize>(rect.right - rect.left,
                                       rect.bottom - rect.top);
 }
 
-std::unique_ptr<core::Size> WindowWindows::get_min_size() {
+std::unique_ptr<core::AbsoluteSize> WindowWindows::get_min_size() {
     if (!*is_valid()) throw core::exceptions::WindowDoesNotValidException();
     MINMAXINFO mmi = {0};
     SendMessage(*window_, WM_GETMINMAXINFO, 0, reinterpret_cast<LPARAM>(&mmi));
-    return std::make_unique<core::Size>(
+    return std::make_unique<core::AbsoluteSize>(
         mmi.ptMinTrackSize.x  > 0 ? mmi.ptMinTrackSize.x : 1, 
         mmi.ptMinTrackSize.y  > 0 ? mmi.ptMinTrackSize.y : 1
     );
 }
 
-std::unique_ptr<core::Size> WindowWindows::get_max_size() {
+std::unique_ptr<core::AbsoluteSize> WindowWindows::get_max_size() {
     if (!*is_valid()) throw core::exceptions::WindowDoesNotValidException();
     MINMAXINFO mmi = {0};
     SendMessage(*window_, WM_GETMINMAXINFO, 0, reinterpret_cast<LPARAM>(&mmi));
     const int max_width = (mmi.ptMaxTrackSize.x > 0) ? mmi.ptMaxTrackSize.x : std::numeric_limits<int>::max();
     const int max_height = (mmi.ptMaxTrackSize.y > 0) ? mmi.ptMaxTrackSize.y : std::numeric_limits<int>::max();
-    return std::make_unique<core::Size>(max_width, max_height);
+    return std::make_unique<core::AbsoluteSize>(max_width, max_height);
 }
 
 py::array_t<unsigned char> WindowWindows::get_screenshot() {

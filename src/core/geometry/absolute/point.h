@@ -1,21 +1,19 @@
 #pragma once
 
-#include <string>
+#include "../point.h"
 
 namespace appwindows::core {
 
-class Point {
+class AbsolutePoint final : public Point {
  public:
-  Point(int x, int y);
-  Point operator+(const Point& other) const;
-  Point operator-(const Point& other) const;
-  Point operator*(const Point& other) const;
-  Point operator/(const Point& other) const;
-  bool operator==(const Point& other) const;
-  bool operator!=(const Point& other) const;
-  [[nodiscard]] int get_x() const;
-  [[nodiscard]] int get_y() const;
-  [[nodiscard]] std::string to_string() const noexcept {
+  AbsolutePoint(int x, int y);
+  AbsolutePoint operator+(const AbsolutePoint& other) const;
+  AbsolutePoint operator-(const AbsolutePoint& other) const;
+  AbsolutePoint operator*(const AbsolutePoint& other) const;
+  AbsolutePoint operator/(const AbsolutePoint& other) const;
+  [[nodiscard]] int get_x() const noexcept override;
+  [[nodiscard]] int get_y() const noexcept override;
+  [[nodiscard]] std::string to_string() const noexcept override {
     return "Point(x = " + std::to_string(x_) + ", y = " + std::to_string(y_) +
            ")";
   };

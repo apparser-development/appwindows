@@ -7,6 +7,8 @@
 #include <CoreGraphics/CGWindow.h>
 #include <ScreenCaptureKit/ScreenCaptureKit.h>
 #include <dispatch/dispatch.h>
+#include <dlfcn.h>
+#include <Availability.h>
 
 #import <Foundation/Foundation.h>
 #import <AppKit/AppKit.h>
@@ -69,13 +71,13 @@ std::unique_ptr<core::QuadPoints> WindowMacOS::get_points() {
                     &position);
   CFRelease(position_value);
   return std::make_unique<core::QuadPoints>(
-			core::Point(static_cast<int>(position.x),
+			core::AbsolutePoint(static_cast<int>(position.x),
         				static_cast<int>(position.y)),
-			core::Point(static_cast<int>(position.x + size->get_width()),
+			core::AbsolutePoint(static_cast<int>(position.x + size->get_width()),
             			static_cast<int>(position.y)),
-			core::Point(static_cast<int>(position.x + size->get_width()),
+			core::AbsolutePoint(static_cast<int>(position.x + size->get_width()),
             			static_cast<int>(position.y + size->get_height())),
-			core::Point(static_cast<int>(position.x),
+			core::AbsolutePoint(static_cast<int>(position.x),
             			static_cast<int>(position.y + size->get_height()))
         );
 }
@@ -104,7 +106,7 @@ std::unique_ptr<std::string> WindowMacOS::get_title() const {
   return result;
 }
 
-std::unique_ptr<core::Size> WindowMacOS::get_size() const {
+std::unique_ptr<core::AbsoluteSize> WindowMacOS::get_size() const {
   if (!*is_valid()) throw core::exceptions::WindowDoesNotValidException();
   CFTypeRef size_value = nullptr;
   AXError error = AXUIElementCopyAttributeValue(
@@ -117,10 +119,61 @@ std::unique_ptr<core::Size> WindowMacOS::get_size() const {
                       static_cast<AXValueType>(kAXValueCGSizeType), &cg_size);
     CFRelease(size_value);
   }
-  return std::make_unique<core::Size>(
+  return std::make_unique<core::AbsoluteSize>(
       static_cast<int>(cg_size.width),
       static_cast<int>(cg_size.height));
 }
+
+namespace {
+
+// Keep the legacy capture API available on macOS 12/13 without referencing
+// its declaration, which is unavailable when targeting macOS 15 or newer.
+CGImageRef capture_window(CGWindowID window_id) {
+#if __MAC_OS_X_VERSION_MAX_ALLOWED >= 140000
+  if (@available(macOS 14.0, *)) {
+    dispatch_semaphore_t finished = dispatch_semaphore_create(0);
+    __block id captured_image = nil;
+    [SCShareableContent getShareableContentWithCompletionHandler:
+        ^(SCShareableContent* content, NSError* error) {
+          if (!error) {
+            for (SCWindow* window in content.windows) {
+              if (window.windowID != window_id) continue;
+              SCContentFilter* filter =
+                  [[SCContentFilter alloc] initWithDesktopIndependentWindow:window];
+              SCStreamConfiguration* config = [[SCStreamConfiguration alloc] init];
+              config.width = static_cast<size_t>(
+                  filter.contentRect.size.width * filter.pointPixelScale);
+              config.height = static_cast<size_t>(
+                  filter.contentRect.size.height * filter.pointPixelScale);
+              [SCScreenshotManager captureImageWithFilter:filter
+                  configuration:config
+                  completionHandler:^(CGImageRef image, NSError* capture_error) {
+                    if (!capture_error && image) captured_image = (__bridge id)image;
+                    dispatch_semaphore_signal(finished);
+                  }];
+              return;
+            }
+          }
+          dispatch_semaphore_signal(finished);
+        }];
+    if (dispatch_semaphore_wait(
+            finished, dispatch_time(DISPATCH_TIME_NOW, 10 * NSEC_PER_SEC)) != 0 ||
+        !captured_image)
+      return nullptr;
+    return CGImageRetain((__bridge CGImageRef)captured_image);
+  }
+#endif
+
+  using LegacyCapture = CGImageRef (*)(CGRect, CGWindowListOption, CGWindowID,
+                                      CGWindowImageOption);
+  auto capture = reinterpret_cast<LegacyCapture>(
+      dlsym(RTLD_DEFAULT, "CGWindowListCreateImage"));
+  if (!capture) return nullptr;
+  return capture(CGRectNull, kCGWindowListOptionIncludingWindow, window_id,
+                 kCGWindowImageDefault | kCGWindowImageBestResolution);
+}
+
+}  // namespace
 
 py::array_t<unsigned char> WindowMacOS::get_screenshot() {
   if (!*is_valid()) throw core::exceptions::WindowDoesNotValidException();
@@ -157,12 +210,7 @@ py::array_t<unsigned char> WindowMacOS::get_screenshot() {
   if (target_window_id == 0)
     throw core::exceptions::WindowDoesNotValidException("No window found with this process ID");
 
-  CGRect window_rect = CGRectNull;
-  CGWindowImageOption image_options = kCGWindowImageDefault | kCGWindowImageBestResolution;
-  CGImageRef cg_image = CGWindowListCreateImage(window_rect,
-                                                kCGWindowListOptionIncludingWindow,
-                                                target_window_id,
-                                                image_options);
+  CGImageRef cg_image = capture_window(target_window_id);
   if (!cg_image)
     throw core::exceptions::WindowDoesNotValidException("Failed to capture window image");
 
@@ -215,9 +263,9 @@ std::unique_ptr<int> WindowMacOS::get_process_id() const {
   return std::make_unique<int>(static_cast<int>(pid));
 }
 
-std::unique_ptr<core::Size> WindowMacOS::get_min_size() {
+std::unique_ptr<core::AbsoluteSize> WindowMacOS::get_min_size() {
   if (!*is_valid()) throw core::exceptions::WindowDoesNotValidException();
-  auto min_size = std::make_unique<core::Size>(1, 1);
+  auto min_size = std::make_unique<core::AbsoluteSize>(1, 1);
   auto start_size = get_size();
   resize(*min_size);
   min_size = get_size();
@@ -225,10 +273,10 @@ std::unique_ptr<core::Size> WindowMacOS::get_min_size() {
   return min_size;
 }
 
-std::unique_ptr<core::Size> WindowMacOS::get_max_size() {
+std::unique_ptr<core::AbsoluteSize> WindowMacOS::get_max_size() {
   if (!*is_valid()) throw core::exceptions::WindowDoesNotValidException();
   auto max_int = std::numeric_limits<int>::max();
-  auto max_size = std::make_unique<core::Size>(max_int, max_int);
+  auto max_size = std::make_unique<core::AbsoluteSize>(max_int, max_int);
   auto start_size = get_size();
   resize(*max_size);
   max_size = get_size();

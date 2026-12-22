@@ -6,10 +6,7 @@ namespace appwindows::core {
 
 class Point {
  public:
-  Point operator+(const Point& other) const;
-  Point operator-(const Point& other) const;
-  Point operator*(const Point& other) const;
-  Point operator/(const Point& other) const;
+  virtual ~Point() = default;
   bool operator==(const Point& other) const;
   bool operator!=(const Point& other) const;
   [[nodiscard]] virtual int get_x() const noexcept = 0;

@@ -2,16 +2,16 @@
 
 #include <pybind11/pybind11.h>
 
-#include "point.h"
+#include "absolute/point.h"
 #include "quad_points.h"
-#include "size.h"
+#include "absolute/size.h"
 
 namespace py = pybind11;
 
 namespace appwindows::core::geometry {
 
 void bind_geometry(py::module &m) {
-  py::class_<appwindows::core::Point>(
+  py::class_<appwindows::core::AbsolutePoint>(
       m, "Point", "Represents a 2D point with x and y coordinates")
       .def(py::init<int, int>(),
            "Create a point with specified coordinates\n\n"
@@ -19,24 +19,28 @@ void bind_geometry(py::module &m) {
            "    x (int): X coordinate\n"
            "    y (int): Y coordinate",
            py::arg("x"), py::arg("y"))
-      .def("__add__", &appwindows::core::Point::operator+, "Add two points")
-      .def("__sub__", &appwindows::core::Point::operator-,
+      .def("__add__", &appwindows::core::AbsolutePoint::operator+, "Add two points")
+      .def("__sub__", &appwindows::core::AbsolutePoint::operator-,
            "Subtract two points")
-      .def("__mul__", &appwindows::core::Point::operator*,
+      .def("__mul__", &appwindows::core::AbsolutePoint::operator*,
            "Multiply two points")
-      .def("__truediv__", &appwindows::core::Point::operator/,
+      .def("__truediv__", &appwindows::core::AbsolutePoint::operator/,
            "Divide two points")
-      .def("__eq__", &appwindows::core::Point::operator==, "Points is equal")
+      .def("__eq__",
+           [](const AbsolutePoint &self, const AbsolutePoint &other) {
+             return self == other;
+           },
+           "Points is equal")
       .def(
           "__str__",
-          [](const appwindows::core::Point &self) { return self.to_string(); },
+          [](const appwindows::core::AbsolutePoint &self) { return self.to_string(); },
           "To string")
-      .def_property_readonly("x", &appwindows::core::Point::get_x,
+      .def_property_readonly("x", &appwindows::core::AbsolutePoint::get_x,
                              "X coordinate")
-      .def_property_readonly("y", &appwindows::core::Point::get_y,
+      .def_property_readonly("y", &appwindows::core::AbsolutePoint::get_y,
                              "Y coordinate");
 
-  py::class_<appwindows::core::Size>(
+  py::class_<appwindows::core::AbsoluteSize>(
       m, "Size", "Represents dimensions with width and height")
       .def(py::init<int, int>(),
            "Create size with specified dimensions\n\n"
@@ -44,21 +48,25 @@ void bind_geometry(py::module &m) {
            "    width (int): Width dimension\n"
            "    height (int): Height dimension\n\n"
            "Raises:\n"
-           "    InvalidSizeError: If width or height are invalid",
+           "    InvalidSizeException: If width or height are invalid",
            py::arg("width"), py::arg("height"))
       .def(
           "__str__",
-          [](const appwindows::core::Size &self) { return self.to_string(); },
+          [](const appwindows::core::AbsoluteSize &self) { return self.to_string(); },
           "To string")
-      .def("__eq__", &appwindows::core::Size::operator==, "Points is equal")
-      .def_property_readonly("width", &appwindows::core::Size::get_width,
+      .def("__eq__",
+           [](const AbsoluteSize &self, const AbsoluteSize &other) {
+             return self == other;
+           },
+           "Sizes are equal")
+      .def_property_readonly("width", &appwindows::core::AbsoluteSize::get_width,
                              "Width dimension")
-      .def_property_readonly("height", &appwindows::core::Size::get_height,
+      .def_property_readonly("height", &appwindows::core::AbsoluteSize::get_height,
                              "Height dimension");
 
   py::class_<appwindows::core::QuadPoints>(m, "QuadPoints",
                                            "Vertices of a quadrilateral")
-      .def(py::init<Point, Point, Point, Point>(),
+      .def(py::init<AbsolutePoint, AbsolutePoint, AbsolutePoint, AbsolutePoint>(),
            "QuadPoints constructor\n\n"
            "Args:\n"
            "    left_top (appwindows.geometry.Point): left top point\n"

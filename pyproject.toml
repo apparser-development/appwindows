@@ -6,7 +6,10 @@ requires = [
 build-backend = "mesonpy"
 
 [project]
-dependencies = ["numpy >= 2.0"]
+dependencies = [
+    "numpy >= 1.24; python_version < '3.9'",
+    "numpy >= 2.0; python_version >= '3.9'",
+]
 name = "appwindows"
 version = "2.0.0"
 authors = [

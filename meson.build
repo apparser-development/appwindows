@@ -11,6 +11,7 @@ project('appwindows', ['cpp'],
 
 if host_machine.system() == 'darwin'
     add_languages('objcpp', required: true)
+    add_project_arguments('-std=c++17', language: 'objcpp')
 endif
 
 pybind11_dep = dependency('pybind11', required: true)
@@ -32,6 +33,8 @@ appwindows_sources = files(
     'src/core/platform.cc',
     'src/core/geometry/size.cc',
     'src/core/geometry/point.cc',
+    'src/core/geometry/absolute/point.cc',
+    'src/core/geometry/absolute/size.cc',
     'src/core/geometry/bind_geometry.cc',
     'src/core/exceptions/bind_exceptions.cc'
 )
@@ -47,7 +50,9 @@ if host_machine.system() == 'windows'
         'src/windows/finder.cc'
     )
     appwindows_inc = [appwindows_inc, include_directories('src/windows')]
-    platform_args = ['-DWINDOWS_USED=1']
+    platform_args = ['-DWINDOWS_USED=1', '-DNOMINMAX']
+    cpp = meson.get_compiler('cpp')
+    platform_deps += [cpp.find_library('user32'), cpp.find_library('gdi32')]
 
 elif host_machine.system() == 'linux'
     x11_dep = dependency('x11', required: false)
@@ -72,12 +77,13 @@ elif host_machine.system() == 'darwin'
         'src/macos/finder.mm'
     )
     appwindows_inc = [appwindows_inc, include_directories('src/macos')]
-    platform_args += ['-DMACOS_USED=1', '-x', 'objective-c++', '-fobjc-arc']
+    platform_args += ['-DMACOS_USED=1']
     platform_link_args += [
         '-framework', 'Foundation',
         '-framework', 'AppKit',
         '-framework', 'ApplicationServices',
-        '-framework', 'Accessibility'
+        '-framework', 'Accessibility',
+        '-weak_framework', 'ScreenCaptureKit'
     ]
 
 else
@@ -90,6 +96,7 @@ appwindows_mod = py3.extension_module('appwindows',
                                       include_directories: [appwindows_inc, exceptions_inc, geometry_inc],
                                       install: true,
                                       cpp_args: platform_args,
+                                      objcpp_args: host_machine.system() == 'darwin' ? ['-DMACOS_USED=1', '-fobjc-arc'] : [],
                                       link_args: platform_link_args,
                                       subdir: 'appwindows')
 

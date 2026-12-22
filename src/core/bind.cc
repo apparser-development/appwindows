@@ -152,7 +152,9 @@ void bind_window(py::module &m) {
            "    appwindows.exceptions.WindowDoesNotValidException: If window "
            "is invalid",
            py::arg("point"))
-      .def("close", &Window::close, "Close the window");
+      .def("close", &Window::close,
+           "Request that the window close. The "
+           "request may be ignored by the application.");
 }
 
 void bind_finder(py::module &m) {

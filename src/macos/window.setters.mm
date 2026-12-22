@@ -24,7 +24,7 @@ void WindowMacOS::set_fullscreen(bool is_fullscreen) {
     handle_error(error);
 }
 
-void WindowMacOS::resize(core::Size size) {
+void WindowMacOS::resize(core::AbsoluteSize size) {
     if (!*is_valid()) throw core::exceptions::WindowDoesNotValidException();
     CGSize cg_size = {
         static_cast<CGFloat>(size.get_width()),
@@ -36,7 +36,7 @@ void WindowMacOS::resize(core::Size size) {
     handle_error(error);
 }
 
-void WindowMacOS::move(core::Point point) {
+void WindowMacOS::move(core::AbsolutePoint point) {
     if (!*is_valid()) throw core::exceptions::WindowDoesNotValidException();
     CGPoint cg_point = {
         static_cast<CGFloat>(point.get_x()),
@@ -50,13 +50,19 @@ void WindowMacOS::move(core::Point point) {
 
 void WindowMacOS::close() {
     if (!*is_valid()) throw core::exceptions::WindowDoesNotValidException();
-    pid_t pid;
-    AXError error = AXUIElementGetPid(window_ref_, &pid);
+    CFTypeRef close_button = nullptr;
+    AXError error = AXUIElementCopyAttributeValue(
+        window_ref_, kAXCloseButtonAttribute, &close_button);
+    if (error != kAXErrorSuccess || !close_button ||
+        CFGetTypeID(close_button) != AXUIElementGetTypeID()) {
+      if (close_button) CFRelease(close_button);
+      handle_error(error);
+      throw core::exceptions::WindowDoesNotValidException("Window has no close button");
+    }
+    error = AXUIElementPerformAction(
+        static_cast<AXUIElementRef>(close_button), kAXPressAction);
+    CFRelease(close_button);
     handle_error(error);
-    NSRunningApplication* app = [NSRunningApplication runningApplicationWithProcessIdentifier:pid];
-    if (!app)
-      throw core::exceptions::WindowDoesNotValidException();
-    [app forceTerminate];
 }
 
 void WindowMacOS::to_foreground() {

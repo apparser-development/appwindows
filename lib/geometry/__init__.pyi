@@ -125,7 +125,7 @@ class Size:
             height (int): Height dimension
         
         Raises:
-            InvalidSizeError: If width or height are invalid
+            InvalidSizeException: If width or height are invalid
         """
 
     def __str__(self) -> str:
@@ -133,9 +133,9 @@ class Size:
         To string
         """
 
-    def __eq__(self, arg0: Point) -> bool:
+    def __eq__(self, arg0: Size) -> bool:
         """
-        Points is equal
+        Sizes are equal
         """
 
     @property

@@ -67,7 +67,8 @@ class Window:
     """
     def close(self) -> None:
         """
-        Close the window
+        Request that the window close. The application
+        may ignore the request.
         """
     def get_points(self) -> geometry.QuadPoints:
         """

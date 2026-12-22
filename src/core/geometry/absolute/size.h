@@ -1,19 +1,16 @@
 #pragma once
 
-#include <string>
+#include "../size.h"
 
 namespace appwindows::core {
 
-class Size {
+class AbsoluteSize final : public Size {
  public:
-  Size(int width, int height);
+  AbsoluteSize(int width, int height);
 
-  bool operator==(const Size& other) const;
-  bool operator!=(const Size& other) const;
-
-  [[nodiscard]] int get_width() const noexcept { return width_; };
-  [[nodiscard]] int get_height() const noexcept { return height_; };
-  [[nodiscard]] std::string to_string() const noexcept {
+  [[nodiscard]] int get_width() const noexcept override { return width_; };
+  [[nodiscard]] int get_height() const noexcept override { return height_; };
+  [[nodiscard]] std::string to_string() const noexcept override {
     return "Size(width = " + std::to_string(width_) +
            ", height = " + std::to_string(height_) + ")";
   };

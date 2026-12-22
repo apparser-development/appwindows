@@ -15,24 +15,20 @@ using XWindow = Window;
 #include "../core/core.h"
 
 #include "finder.h"
+#include "x_error_handler.h"
 
 namespace py = pybind11;
 
 namespace appwindows::x_server {
 
 std::unique_ptr<bool> WindowXServer::is_valid() const {
-  auto display = FinderXServer::open_display();
-  static bool is_valid = true;
-  auto old_error_handler =
-      XSetErrorHandler([](Display* display, XErrorEvent* error) {
-        if (error->error_code == BadWindow) is_valid = false;
-        return 0;
-      });
+  std::unique_ptr<Display, decltype(&XCloseDisplay)> display(
+      FinderXServer::open_display(), &XCloseDisplay);
   XWindowAttributes attrs;
-  XGetWindowAttributes(display, window_, &attrs);
-  XSetErrorHandler(old_error_handler);
-  XCloseDisplay(display);
-  return std::make_unique<bool>(is_valid);
+  ScopedXErrorHandler errors(display.get());
+  const bool valid = XGetWindowAttributes(display.get(), window_, &attrs) != 0;
+  errors.sync();
+  return std::make_unique<bool>(valid && errors.error_code() == 0);
 }
 
 std::unique_ptr<core::QuadPoints> WindowXServer::get_points() {
@@ -51,24 +47,24 @@ std::unique_ptr<core::QuadPoints> WindowXServer::get_points() {
     return nullptr;
   }
   auto points = std::make_unique<core::QuadPoints>(
-      core::Point{x, y},
-      core::Point{x + attrs.width, y},
-      core::Point{x + attrs.width, y + attrs.height},
-      core::Point{x, y + attrs.height});
+      core::AbsolutePoint{x, y},
+      core::AbsolutePoint{x + attrs.width, y},
+      core::AbsolutePoint{x + attrs.width, y + attrs.height},
+      core::AbsolutePoint{x, y + attrs.height});
   XCloseDisplay(display);
   return points;
 }
 
-std::unique_ptr<core::Size> WindowXServer::get_size() const {
+std::unique_ptr<core::AbsoluteSize> WindowXServer::get_size() const {
   if (!*is_valid()) throw core::exceptions::WindowDoesNotValidException();
   auto display = FinderXServer::open_display();
   XWindowAttributes attrs;
   if (!XGetWindowAttributes(display, window_, &attrs)) return nullptr;
   XCloseDisplay(display);
-  return std::make_unique<core::Size>(attrs.width, attrs.height);
+  return std::make_unique<core::AbsoluteSize>(attrs.width, attrs.height);
 }
 
-std::unique_ptr<core::Size> WindowXServer::get_min_size() {
+std::unique_ptr<core::AbsoluteSize> WindowXServer::get_min_size() {
   if (!*is_valid()) throw core::exceptions::WindowDoesNotValidException();
   Display* display = FinderXServer::open_display();
   XSizeHints hints;
@@ -76,12 +72,12 @@ std::unique_ptr<core::Size> WindowXServer::get_min_size() {
   Status status = XGetWMNormalHints(display, window_, &hints, &supplied);
   XCloseDisplay(display);
   if (status == 0 || !(hints.flags & PMinSize)) {
-    return std::make_unique<core::Size>(1, 1);
+    return std::make_unique<core::AbsoluteSize>(1, 1);
   }
-  return std::make_unique<core::Size>(hints.min_width, hints.min_height);
+  return std::make_unique<core::AbsoluteSize>(hints.min_width, hints.min_height);
 }
 
-std::unique_ptr<core::Size> WindowXServer::get_max_size() {
+std::unique_ptr<core::AbsoluteSize> WindowXServer::get_max_size() {
   if (!*is_valid()) throw core::exceptions::WindowDoesNotValidException();
   Display* display = FinderXServer::open_display();
   XSizeHints hints;
@@ -89,9 +85,9 @@ std::unique_ptr<core::Size> WindowXServer::get_max_size() {
   Status status = XGetWMNormalHints(display, window_, &hints, &supplied);
   XCloseDisplay(display);
   if (status == 0 || !(hints.flags & PMaxSize)) {
-    return std::make_unique<core::Size>(INT_MAX, INT_MAX);
+    return std::make_unique<core::AbsoluteSize>(INT_MAX, INT_MAX);
   }
-  return std::make_unique<core::Size>(hints.max_width, hints.max_height);
+  return std::make_unique<core::AbsoluteSize>(hints.max_width, hints.max_height);
 }
 
 std::unique_ptr<std::string> WindowXServer::get_title() const {
