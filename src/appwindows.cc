@@ -5,6 +5,7 @@
 #include "./core/exceptions/bind_exceptions.h"
 #include "./core/geometry/bind_geometry.h"
 #include "./core/platform.h"
+#include "./triggers/bind_triggers.h"
 
 namespace py = pybind11;
 
@@ -23,6 +24,7 @@ PYBIND11_MODULE(appwindows, m) {
   appwindows::core::bind_window(m);
   appwindows::core::bind_finder(m);
   appwindows::core::bind_displays(m);
+  appwindows::triggers::bind_triggers(m);
 
   m.def("get_finder", &appwindows::get_finder,
         "Get the window finder instance\n\n"

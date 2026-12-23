@@ -37,7 +37,9 @@ appwindows_sources = files(
     'src/core/geometry/relative/point.cc',
     'src/core/geometry/relative/size.cc',
     'src/core/geometry/bind_geometry.cc',
-    'src/core/exceptions/bind_exceptions.cc'
+    'src/core/exceptions/bind_exceptions.cc',
+    'src/triggers/handlers.cc',
+    'src/triggers/bind_triggers.cc'
 )
 
 platform_deps = []
@@ -49,7 +51,8 @@ if host_machine.system() == 'windows'
         'src/windows/window.getters.cc',
         'src/windows/window.setters.cc',
         'src/windows/displays.cc',
-        'src/windows/finder.cc'
+        'src/windows/finder.cc',
+        'src/windows/process.cc'
     )
     appwindows_inc = [appwindows_inc, include_directories('src/windows')]
     platform_args = ['-DWINDOWS_USED=1', '-DNOMINMAX']
@@ -66,7 +69,8 @@ elif host_machine.system() == 'linux'
             'src/x_server/window.getters.cc',
             'src/x_server/window.setters.cc',
             'src/x_server/displays.cc',
-            'src/x_server/finder.cc'
+            'src/x_server/finder.cc',
+            'src/x_server/process.cc'
         )
         appwindows_inc = [appwindows_inc, include_directories('src/x_server')]
         platform_deps += [x11_dep]
@@ -80,7 +84,8 @@ elif host_machine.system() == 'darwin'
         'src/macos/window.setters.mm',
         'src/macos/window.getters.mm',
         'src/macos/displays.mm',
-        'src/macos/finder.mm'
+        'src/macos/finder.mm',
+        'src/macos/process.mm'
     )
     appwindows_inc = [appwindows_inc, include_directories('src/macos')]
     platform_args += ['-DMACOS_USED=1']

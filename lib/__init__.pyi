@@ -9,7 +9,8 @@ import numpy.typing
 import typing
 from . import exceptions
 from . import geometry
-__all__: list[str] = ['Finder', 'Window', 'Displays', 'Display', 'exceptions', 'geometry', 'get_finder', 'get_displays']
+from .triggers import Event, EventClosed, EventMoved, EventResized, Handlers, Process, get_process
+__all__: list[str] = ['Finder', 'Window', 'Displays', 'Display', 'exceptions', 'geometry', 'get_finder', 'get_displays', 'Event', 'EventClosed', 'EventMoved', 'EventResized', 'Handlers', 'Process', 'get_process']
 class Finder:
     """
     Interface for finding application windows
