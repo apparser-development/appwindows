@@ -70,12 +70,11 @@ print(size)            # appwindows.geometry.Size(width=200, height=200)
 | **Cross-Platform** (macOS, Linux, Windows) | ❌ | ✅ | ✅ |
 | **Documentation** | ❌ | ✅ | ✅ |
 | **Actively Maintained** | ❌ | ✅ | ✅ |
+| **Triggers** | ❌ | ✅ | ✅ |
 | **Can Take Screenshots** | ❌ | ❌ | ✅ |
 | **Has CI/CD Testing** | ❌ | ❌ | ✅ |
 | **Error Handling** | ❌ | ❌ | ✅ |
-| **Documentation** | ❌ | ✅ | ✅ |
 | **Relative Geometry** | ❌ | ❌ | ✅ |
-| **Triggers** | ❌ | ✅ | ✅ |
 | **Desktops** | ❌ | ❌ | ✅ |
 
 # Docs
