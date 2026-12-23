@@ -1,5 +1,6 @@
 import time
 import subprocess
+import re
 
 from .base import WindowCreator
 
@@ -35,7 +36,30 @@ class XServerWindowCreator(WindowCreator):
             start_new_session=True
         )
         self.__processes.append(proc)
-        time.sleep(1)
+
+        # A fixed delay can expire before yad has mapped its window on a busy
+        # Xvfb runner. Wait for the specific window and report startup failures
+        # instead of letting the finder test fail with an empty result.
+        deadline = time.monotonic() + 10
+        title_pattern = f'^{re.escape(title)}$'
+        while time.monotonic() < deadline:
+            if proc.poll() is not None:
+                stderr = proc.stderr.read().decode(errors='replace') if proc.stderr else ''
+                raise RuntimeError(
+                    f"yad exited before creating window {title!r} "
+                    f"(exit code {proc.returncode}): {stderr}"
+                )
+            result = subprocess.run(
+                ['xdotool', 'search', '--name', title_pattern],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                check=False,
+            )
+            if result.returncode == 0:
+                return
+            time.sleep(0.1)
+
+        raise TimeoutError(f"Timed out waiting for yad window {title!r}")
 
     def cleanup(self):
         for proc in self.__processes:

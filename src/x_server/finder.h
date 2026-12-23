@@ -22,13 +22,14 @@ class FinderXServer final : public core::Finder {
   static Display* open_display();
 
  private:
-  bool is_normal_window(Display* display, WindowX window,
-                    Atom net_wm_window_type, Atom net_wm_window_type_normal,
-                    Atom xa_atom) const;
-  void collect_windows(Display* display, WindowX root,
-                    Atom net_wm_window_type, Atom net_wm_window_type_normal,
-                    Atom xa_atom,
-                    std::vector<std::shared_ptr<core::Window>>& out) const;
+  bool is_application_window(
+      Display* display, WindowX window, Atom net_wm_window_type,
+      Atom net_wm_window_type_normal, Atom net_wm_window_type_dialog,
+      Atom xa_atom) const;
+  void collect_windows(
+      Display* display, WindowX root, Atom net_wm_window_type,
+      Atom net_wm_window_type_normal, Atom net_wm_window_type_dialog,
+      Atom xa_atom, std::vector<std::shared_ptr<core::Window>>& out) const;
 };
 
 }  // namespace appwindows::x_server
