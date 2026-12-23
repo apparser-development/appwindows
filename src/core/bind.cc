@@ -160,9 +160,10 @@ void bind_window(py::module &m) {
            "Raises:\n"
            "    appwindows.exceptions.InvalidSizeException: If size is invalid\n"
            "    appwindows.exceptions.WindowDoesNotValidException: If window is invalid",
-           py::arg("size"))
+           py::arg("size"), py::call_guard<py::gil_scoped_release>())
       .def("resize", py::overload_cast<const RelativeSize&>(&Window::resize),
-           "Resize the window relative to the virtual desktop work area", py::arg("size"))
+           "Resize the window relative to the virtual desktop work area", py::arg("size"),
+           py::call_guard<py::gil_scoped_release>())
       .def("move", py::overload_cast<AbsolutePoint>(&Window::move),
            "Move window to specified position\n\n"
            "Args:\n"
@@ -170,9 +171,10 @@ void bind_window(py::module &m) {
            "Raises:\n"
            "    appwindows.exceptions.WindowDoesNotValidException: If window "
            "is invalid",
-           py::arg("point"))
+           py::arg("point"), py::call_guard<py::gil_scoped_release>())
       .def("move", py::overload_cast<const RelativePoint&>(&Window::move),
-           "Move window relative to the virtual desktop work area", py::arg("point"))
+           "Move window relative to the virtual desktop work area", py::arg("point"),
+           py::call_guard<py::gil_scoped_release>())
       .def("close", &Window::close,
            "Request that the window close. The "
            "request may be ignored by the application.");

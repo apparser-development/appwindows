@@ -90,6 +90,7 @@ jobs:
     name: Test on Windows (Python 3.14)
     needs: build_wheels
     runs-on: windows-latest
+    timeout-minutes: 15
     if: ${{ needs.build_wheels.result == 'success' }}
 
     steps:
