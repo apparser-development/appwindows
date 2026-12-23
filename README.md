@@ -77,6 +77,11 @@ print(size)            # appwindows.geometry.Size(width=200, height=200)
 | **Relative Geometry** | ❌ | ❌ | ✅ |
 | **Desktops** | ❌ | ❌ | ✅ |
 
+# Donation
+If you'd like to financially support the developers for their work:
+
+<a href="https://dalink.to/apparser">Donation link</a>
+
 # Docs
 All documentation <a href="https://apparser.gitbook.io/appwindows">here</a> <br>
 Link to <a href="https://pypi.org/project/appwindows/">PyPi</a>
