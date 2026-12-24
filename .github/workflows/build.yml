@@ -66,6 +66,7 @@ jobs:
           CIBW_REPAIR_WHEEL_COMMAND_WINDOWS: "delvewheel repair --wheel-dir {dest_dir} {wheel}"
           CIBW_REPAIR_WHEEL_COMMAND_LINUX: "auditwheel repair --wheel-dir {dest_dir} {wheel}"
           CIBW_ENVIRONMENT_WINDOWS: >
+            CXX=cl
             PYBIND11_ABI=1
           CIBW_ARCHS_MACOS: "arm64 x86_64"
           CIBW_ENVIRONMENT_MACOS: |
