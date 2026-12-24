@@ -2,6 +2,7 @@ import time
 import logging
 import sys
 import os
+import subprocess
 
 import pytest
 
@@ -39,6 +40,33 @@ def test_get_all_windows(finder):
             found = True
             break
     assert found
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="yad dialog detection is X11-specific")
+def test_get_all_windows_includes_yad_dialog(finder):
+    dialog_title = "Finder Regression Yad Dialog"
+    dialog_creator = get_creator()
+    try:
+        dialog_creator.create_window(dialog_title)
+        window_id = subprocess.check_output(
+            ["xdotool", "search", "--name", f"^{dialog_title}$"],
+            text=True,
+        ).splitlines()[0]
+        subprocess.run(
+            [
+                "xprop",
+                "-id", window_id,
+                "-f", "_NET_WM_WINDOW_TYPE", "32a",
+                "-set", "_NET_WM_WINDOW_TYPE", "_NET_WM_WINDOW_TYPE_DIALOG",
+            ],
+            check=True,
+        )
+
+        windows = finder.get_all_windows()
+
+        assert any(window.get_title() == dialog_title for window in windows)
+    finally:
+        dialog_creator.cleanup()
 
 
 def test_get_all_titles(finder):
