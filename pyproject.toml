@@ -45,3 +45,4 @@ buildtype = "release"
 default-library = "shared"
 
 [tool.cibuildwheel.windows]
+config-settings = { "setup-args" = "--vsenv" }
