@@ -16,7 +16,7 @@
 #include "events/moved.h"
 #include "events/resized.h"
 #include "handlers.h"
-#include "process.h"
+#include "base_process.h"
 
 namespace py = pybind11;
 

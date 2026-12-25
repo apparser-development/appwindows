@@ -8,7 +8,7 @@
 #endif
 
 #ifdef WINDOWS_USED
-#include "../windows/windows_process.h"
+#include "../windows/process.h"
 #elif X_SERVER_USED
 #include "../x_server/process.h"
 #elif MACOS_USED

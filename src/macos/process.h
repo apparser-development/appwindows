@@ -7,7 +7,7 @@
 #include <thread>
 #include <vector>
 
-#include "../triggers/process.h"
+#include "../triggers/base_process.h"
 
 namespace appwindows::macos {
 

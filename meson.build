@@ -54,7 +54,6 @@ if host_machine.system() == 'windows'
         'src/windows/finder.cc',
         'src/windows/process.cc'
     )
-    appwindows_inc = [appwindows_inc, include_directories('src/windows')]
     platform_args = ['-DWINDOWS_USED=1', '-DNOMINMAX']
     cpp = meson.get_compiler('cpp')
     platform_deps += [cpp.find_library('user32'), cpp.find_library('gdi32'),

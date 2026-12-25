@@ -4,7 +4,7 @@
 
 #include "base_finder.h"
 #include "base_display.h"
-#include "../triggers/process.h"
+#include "../triggers/base_process.h"
 
 namespace appwindows {
 

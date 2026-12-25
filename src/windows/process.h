@@ -1,13 +1,13 @@
 #pragma once
 
+#include <condition_variable>
 #include <exception>
 #include <memory>
 #include <mutex>
-#include <condition_variable>
 #include <thread>
 #include <vector>
 
-#include "../triggers/process.h"
+#include "../triggers/base_process.h"
 
 namespace appwindows::windows {
 
