@@ -75,18 +75,22 @@ def test_get_all_titles(finder):
         return
     titles = ["Window A", "Window B", "Window C"]
     creators = []
-    for i in titles:
-        last_creator = get_creator()
-        last_creator.create_window(i)
-        creators.append(last_creator)
-    time.sleep(1)
-    all_titles = finder.get_all_titles()
-    logger.info(all_titles)
-    assert isinstance(all_titles, list)
-    assert len(all_titles) >= len(titles)
+    try:
+        for title in titles:
+            last_creator = get_creator()
+            creators.append(last_creator)
+            last_creator.create_window(title)
+        time.sleep(1)
+        all_titles = finder.get_all_titles()
+        logger.info(all_titles)
+        assert isinstance(all_titles, list)
+        assert len(all_titles) >= len(titles)
 
-    for title in titles:
-        assert any(title in t for t in all_titles)
+        for title in titles:
+            assert any(title in window_title for window_title in all_titles)
+    finally:
+        for window_creator in creators:
+            window_creator.cleanup()
 
 
 def test_get_window_by_title(finder):

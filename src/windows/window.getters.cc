@@ -11,19 +11,49 @@
 
 namespace appwindows::windows {
 
+namespace {
+
+constexpr UINT kWindowMessageTimeoutMs = 250;
+constexpr UINT kWindowMessageFlags =
+    SMTO_ABORTIFHUNG | SMTO_BLOCK | SMTO_ERRORONEXIT;
+
+std::unique_ptr<std::string> empty_title() {
+  return std::make_unique<std::string>("");
+}
+
+}  // namespace
+
 std::unique_ptr<bool> WindowWindows::is_valid() const {
   return std::make_unique<bool>(IsWindow(*window_) != FALSE);
 }
 
 std::unique_ptr<std::string> WindowWindows::get_title() const {
   if (!*is_valid()) throw core::exceptions::WindowDoesNotValidException();
-  const int length = GetWindowTextLengthW(*window_);
-  if (length == 0) return std::make_unique<std::string>("");
-  std::wstring wide_title(length + 1, L'\0');
-  GetWindowTextW(*window_, &wide_title[0], length + 1);
+
+  DWORD_PTR title_length = 0;
+  if (SendMessageTimeoutW(*window_, WM_GETTEXTLENGTH, 0, 0,
+                          kWindowMessageFlags, kWindowMessageTimeoutMs,
+                          &title_length) == 0 ||
+      title_length == 0 ||
+      title_length >=
+          static_cast<DWORD_PTR>(std::numeric_limits<int>::max())) {
+    return empty_title();
+  }
+
+  std::wstring wide_title(static_cast<size_t>(title_length) + 1, L'\0');
+  DWORD_PTR copied_length = 0;
+  if (SendMessageTimeoutW(
+          *window_, WM_GETTEXT, static_cast<WPARAM>(wide_title.size()),
+          reinterpret_cast<LPARAM>(&wide_title[0]), kWindowMessageFlags,
+          kWindowMessageTimeoutMs, &copied_length) == 0 ||
+      copied_length > title_length) {
+    return empty_title();
+  }
+  wide_title.resize(static_cast<size_t>(copied_length));
+
   const int utf8_size = WideCharToMultiByte(CP_UTF8, 0, wide_title.c_str(), -1,
                                             nullptr, 0, nullptr, nullptr);
-  if (utf8_size == 0) return std::make_unique<std::string>("");
+  if (utf8_size == 0) return empty_title();
   std::string utf8_title(utf8_size, '\0');
   WideCharToMultiByte(CP_UTF8, 0, wide_title.c_str(), -1, &utf8_title[0],
                       utf8_size, nullptr, nullptr);
