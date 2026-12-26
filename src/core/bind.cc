@@ -58,7 +58,8 @@ void bind_window(py::module &m) {
           "    str: Window title\n\n"
           "Raises:\n"
           "    appwindows.exceptions.WindowDoesNotValidException: If window is "
-          "invalid")
+          "invalid",
+          py::call_guard<py::gil_scoped_release>())
       .def(
           "get_process_id",
           [](const Window &self) {
@@ -196,7 +197,7 @@ void bind_finder(py::module &m) {
           "Raises:\n"
           "    appwindows.exceptions.WindowDoesNotFoundxception: If window is "
           "not found",
-          py::arg("title"))
+          py::arg("title"), py::call_guard<py::gil_scoped_release>())
       .def(
           "get_window_by_process_id",
           [](const Finder &self, const int process_id) {
@@ -222,7 +223,8 @@ void bind_finder(py::module &m) {
           [](const Finder &self) { return self.get_all_titles(); },
           "Get all window titles\n\n"
           "Returns:\n"
-          "    list[str]: Found titles\n\n")
+          "    list[str]: Found titles\n\n",
+          py::call_guard<py::gil_scoped_release>())
       .def(
           "get_os", [](const Finder &self) { return *self.get_os(); },
           "Get os and graphical shell\n\n"
