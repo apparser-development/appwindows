@@ -45,8 +45,8 @@ std::unique_ptr<core::QuadPoints> WindowWindows::get_points() {
 
 std::unique_ptr<core::AbsoluteSize> WindowWindows::get_size() const {
   if (!*is_valid()) throw core::exceptions::WindowDoesNotValidException();
-  RECT rect;
-  GetWindowRect(*window_, &rect);
+  RECT rect{};
+  if (!GetWindowRect(*window_, &rect)) return nullptr;
   return std::make_unique<core::AbsoluteSize>(rect.right - rect.left,
                                       rect.bottom - rect.top);
 }

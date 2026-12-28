@@ -28,6 +28,12 @@ void WindowsProcess::add_handlers(
 void WindowsProcess::start(triggers::Context context) {
   if (!context.window) throw std::invalid_argument("context window must not be null");
 
+  const auto valid = context.window->is_valid();
+  if (!valid || !*valid) {
+    throw core::exceptions::WindowDoesNotValidException();
+  }
+  const auto initial_geometry = read_geometry(context);
+
   std::lock_guard<std::mutex> lifecycle_lock(lifecycle_mutex_);
   stop_locked();
   {
@@ -36,7 +42,8 @@ void WindowsProcess::start(triggers::Context context) {
     worker_error_ = nullptr;
   }
   try {
-    worker_ = std::thread(&WindowsProcess::run, this, std::move(context));
+    worker_ = std::thread(&WindowsProcess::run, this, std::move(context),
+                          initial_geometry);
   } catch (...) {
     std::lock_guard<std::mutex> lock(state_mutex_);
     stop_requested_ = true;
@@ -73,12 +80,14 @@ void WindowsProcess::stop_locked() {
 WindowsProcess::Geometry WindowsProcess::read_geometry(
     const triggers::Context& context) {
   const auto points = context.window->get_points();
-  const auto size = context.window->get_size();
-  if (!points || !size) {
+  if (!points) {
     throw std::runtime_error("Unable to read window geometry");
   }
   const auto origin = points->get_left_top();
-  return {origin.get_x(), origin.get_y(), size->get_width(), size->get_height()};
+  const auto opposite = points->get_right_bottom();
+  return Geometry{origin.get_x(), origin.get_y(),
+                  opposite.get_x() - origin.get_x(),
+                  opposite.get_y() - origin.get_y()};
 }
 
 bool WindowsProcess::wait_for_stop() {
@@ -101,11 +110,11 @@ void WindowsProcess::dispatch(
   }
 }
 
-void WindowsProcess::run(triggers::Context context) noexcept {
+void WindowsProcess::run(triggers::Context context, Geometry previous) noexcept {
   try {
-    auto previous = read_geometry(context);
     while (!wait_for_stop()) {
-      if (!*context.window->is_valid()) {
+      const auto valid = context.window->is_valid();
+      if (!valid || !*valid) {
         dispatch(context, std::make_shared<triggers::EventClosed>());
         return;
       }

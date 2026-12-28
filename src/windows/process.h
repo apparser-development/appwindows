@@ -32,7 +32,7 @@ class WindowsProcess final : public triggers::Process {
   };
 
   static Geometry read_geometry(const triggers::Context& context);
-  void run(triggers::Context context) noexcept;
+  void run(triggers::Context context, Geometry previous) noexcept;
   void dispatch(const triggers::Context& context,
                 std::shared_ptr<const triggers::Event> event);
   bool wait_for_stop();
