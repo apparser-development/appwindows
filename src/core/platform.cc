@@ -1,10 +1,10 @@
 #include "platform.h"
 #ifdef WINDOWS_USED
-#include "../windows/displays.h"
+#include "../windows/desktops.h"
 #elif X_SERVER_USED
-#include "../x_server/displays.h"
+#include "../x_server/desktops.h"
 #elif MACOS_USED
-#include "../macos/displays.h"
+#include "../macos/desktops.h"
 #endif
 
 #ifdef WINDOWS_USED
@@ -24,13 +24,13 @@
 #endif
 
 namespace appwindows {
-std::shared_ptr<core::Displays> get_displays() {
+std::shared_ptr<core::Desktops> get_desktops() {
 #ifdef WINDOWS_USED
-  return std::make_shared<windows::DisplaysWindows>();
+  return std::make_shared<windows::DesktopsWindows>();
 #elif X_SERVER_USED
-  return std::make_shared<x_server::DisplaysXServer>();
+  return std::make_shared<x_server::DesktopsXServer>();
 #elif MACOS_USED
-  return std::make_shared<macos::DisplaysMacOS>();
+  return std::make_shared<macos::DesktopsMacOS>();
 #else
 #error "Unsupported platform"
 #endif

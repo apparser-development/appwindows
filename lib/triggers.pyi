@@ -2,7 +2,8 @@ from __future__ import annotations
 
 from typing import Callable, Type, TypeVar
 
-from .appwindows import Displays, Event, EventClosed, EventMoved, EventResized, Finder, Window
+from .appwindows import Desktops, Finder, Window
+from .appwindows.triggers import Event, EventClosed, EventMoved, EventResized
 
 _E = TypeVar("_E", bound=Event)
 

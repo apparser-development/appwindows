@@ -1,7 +1,7 @@
 import pytest
 
 import appwindows.triggers as triggers
-from appwindows import Handlers, Process, get_process
+from appwindows.triggers import Handlers, Process, get_process
 
 
 class FakeProcessNative:

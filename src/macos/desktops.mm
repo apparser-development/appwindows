@@ -1,4 +1,4 @@
-#include "displays.h"
+#include "desktops.h"
 
 #import <AppKit/AppKit.h>
 
@@ -25,7 +25,7 @@ int checked_int(CGFloat value) {
 
 }  // namespace
 
-core::Display DisplaysMacOS::get_display(const core::Window& window) const {
+core::Desktop DesktopsMacOS::get_desktop(const core::Window& window) const {
   if (dynamic_cast<const WindowMacOS*>(&window) == nullptr) {
     throw std::invalid_argument("Window is not a macOS window");
   }
@@ -60,12 +60,12 @@ core::Display DisplaysMacOS::get_display(const core::Window& window) const {
   }
 }
 
-std::vector<std::string> DisplaysMacOS::get_desktop_ids() const {
+std::vector<std::string> DesktopsMacOS::get_desktop_ids() const {
   throw core::exceptions::NotImplementedException(
       "Listing macOS desktop (Space) identifiers is not implemented");
 }
 
-void DisplaysMacOS::move_window_to_desktop(const core::Window&,
+void DesktopsMacOS::move_window_to_desktop(const core::Window&,
                                            const std::string&) const {
   throw core::exceptions::NotImplementedException(
       "Moving a window to a macOS desktop (Space) is not implemented");

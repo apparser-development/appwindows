@@ -9,8 +9,7 @@ import numpy.typing
 import typing
 from . import exceptions
 from . import geometry
-from .triggers import Event, EventClosed, EventMoved, EventResized, Handlers, Process, get_process
-__all__: list[str] = ['Finder', 'Window', 'Displays', 'Display', 'exceptions', 'geometry', 'get_finder', 'get_displays', 'Event', 'EventClosed', 'EventMoved', 'EventResized', 'Handlers', 'Process', 'get_process']
+__all__: list[str] = ['Finder', 'Window', 'Desktops', 'Desktop', 'exceptions', 'geometry', 'get_finder', 'get_desktops']
 class Finder:
     """
     Interface for finding application windows
@@ -224,8 +223,8 @@ def get_finder() -> Finder:
         Finder: Instance of window finder interface
     """
 
-class Display:
-    """Display work area information."""
+class Desktop:
+    """Virtual desktop work area information."""
     @property
     def desktop_id(self) -> typing.Optional[str]: ...
     @property
@@ -233,11 +232,11 @@ class Display:
     @property
     def work_size(self) -> geometry.Size: ...
 
-class Displays:
+class Desktops:
     """Virtual desktop controls."""
-    def get_display(self, window: Window) -> Display: ...
+    def get_desktop(self, window: Window) -> Desktop: ...
     def get_desktop_ids(self) -> list[str]: ...
     def move_window_to_desktop(self, window: Window, desktop_id: str) -> None: ...
 
-def get_displays() -> Displays:
+def get_desktops() -> Desktops:
     """Get virtual desktop controls."""

@@ -11,16 +11,16 @@ namespace appwindows::core {
 
 class Window;
 
-struct Display {
+struct Desktop {
   std::optional<std::string> desktop_id;
   AbsolutePoint work_origin;
   AbsoluteSize work_size;
 };
 
-class Displays {
+class Desktops {
  public:
-  virtual ~Displays() = default;
-  virtual Display get_display(const Window& window) const = 0;
+  virtual ~Desktops() = default;
+  virtual Desktop get_desktop(const Window& window) const = 0;
   virtual std::vector<std::string> get_desktop_ids() const = 0;
   virtual void move_window_to_desktop(const Window&, const std::string& desktop_id) const = 0;
 };

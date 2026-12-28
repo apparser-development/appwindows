@@ -1,6 +1,6 @@
 import pytest
 
-from appwindows import Event, EventClosed, EventMoved, EventResized
+from appwindows.triggers import Event, EventClosed, EventMoved, EventResized
 
 
 @pytest.mark.parametrize(

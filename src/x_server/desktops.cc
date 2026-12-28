@@ -1,4 +1,4 @@
-#include "displays.h"
+#include "desktops.h"
 
 #include <X11/Xatom.h>
 #include <X11/Xlib.h>
@@ -58,7 +58,7 @@ int coordinate(std::uint32_t value) {
 
 }  // namespace
 
-core::Display DisplaysXServer::get_display(const core::Window& window) const {
+core::Desktop DesktopsXServer::get_desktop(const core::Window& window) const {
   const auto* native = dynamic_cast<const WindowXServer*>(&window);
   if (!native) throw std::invalid_argument("Window is not an X11 window");
   std::unique_ptr<::Display, decltype(&XCloseDisplay)> display(
@@ -117,7 +117,7 @@ core::Display DisplaysXServer::get_display(const core::Window& window) const {
                              DisplayHeight(display.get(), screen))};
 }
 
-std::vector<std::string> DisplaysXServer::get_desktop_ids() const {
+std::vector<std::string> DesktopsXServer::get_desktop_ids() const {
   std::unique_ptr<::Display, decltype(&XCloseDisplay)> display(XOpenDisplay(nullptr), &XCloseDisplay);
   if (!display) throw std::runtime_error("Cannot open X11 display");
   ScopedXErrorHandler errors(display.get());
@@ -134,7 +134,7 @@ std::vector<std::string> DisplaysXServer::get_desktop_ids() const {
   return ids;
 }
 
-void DisplaysXServer::move_window_to_desktop(const core::Window& window,
+void DesktopsXServer::move_window_to_desktop(const core::Window& window,
                                               const std::string& desktop_id) const {
   std::uint32_t target = 0;
   const auto [end, parse_error] = std::from_chars(desktop_id.data(), desktop_id.data() + desktop_id.size(), target);

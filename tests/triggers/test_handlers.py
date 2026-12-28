@@ -4,15 +4,11 @@ import pytest
 
 import appwindows.triggers as triggers
 from appwindows import (
-    Displays,
-    Event,
-    EventClosed,
-    EventMoved,
-    EventResized,
+    Desktops,
     Finder,
-    Handlers,
     Window,
 )
+from appwindows.triggers import Event, EventClosed, EventMoved, EventResized, Handlers
 
 
 class FakeHandlersNative:
@@ -87,7 +83,7 @@ def test_handlers_injects_dependencies_by_annotation_and_parameter_kind(monkeypa
     monkeypatch.setattr(triggers, "_Handlers", lambda: native_handlers)
     handlers = Handlers()
     window = object()
-    displays = object()
+    desktops = object()
     finder = object()
     received = []
 
@@ -95,15 +91,15 @@ def test_handlers_injects_dependencies_by_annotation_and_parameter_kind(monkeypa
     def callback(
         current_window: Window,
         *,
-        current_displays: Displays,
+        current_desktops: Desktops,
         current_finder: Finder,
     ) -> None:
-        received.append((current_window, current_displays, current_finder))
+        received.append((current_window, current_desktops, current_finder))
 
-    context = SimpleNamespace(window=window, displays=displays, finder=finder)
+    context = SimpleNamespace(window=window, desktops=desktops, finder=finder)
     native_handlers.callback(context, EventMoved())
 
-    assert received == [(window, displays, finder)]
+    assert received == [(window, desktops, finder)]
 
 
 def test_handlers_rejects_variadic_parameters(monkeypatch):
@@ -124,6 +120,6 @@ def test_handlers_raise_when_injected_dependency_is_unavailable(monkeypatch):
     def callback(window: Window) -> None:
         pass
 
-    context = SimpleNamespace(window=None, displays=object(), finder=object())
+    context = SimpleNamespace(window=None, desktops=object(), finder=object())
     with pytest.raises(RuntimeError, match="dependency is unavailable: window"):
         native_handlers.callback(context, EventMoved())

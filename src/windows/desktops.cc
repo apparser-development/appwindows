@@ -1,4 +1,4 @@
-#include "displays.h"
+#include "desktops.h"
 
 #include <windows.h>
 #include <shobjidl.h>
@@ -91,7 +91,7 @@ BOOL CALLBACK collect_work_area(HMONITOR monitor, HDC, LPRECT, LPARAM param) noe
 
 }  // namespace
 
-core::Display DisplaysWindows::get_display(const core::Window& window) const {
+core::Desktop DesktopsWindows::get_desktop(const core::Window& window) const {
   const auto* windows_window = dynamic_cast<const WindowWindows*>(&window);
   if (!windows_window)
     throw std::invalid_argument("window is not a valid Windows window");
@@ -120,7 +120,7 @@ core::Display DisplaysWindows::get_display(const core::Window& window) const {
           core::AbsoluteSize(static_cast<int>(width), static_cast<int>(height))};
 }
 
-std::vector<std::string> DisplaysWindows::get_desktop_ids() const {
+std::vector<std::string> DesktopsWindows::get_desktop_ids() const {
   constexpr DWORD max_size = 64 * 1024;
   const auto read_ids = [](const std::wstring& subkey) -> std::pair<LONG, std::vector<BYTE>> {
     DWORD size = 0, type = 0;
@@ -181,7 +181,7 @@ std::vector<std::string> DisplaysWindows::get_desktop_ids() const {
   return ids;
 }
 
-void DisplaysWindows::move_window_to_desktop(const core::Window& window,
+void DesktopsWindows::move_window_to_desktop(const core::Window& window,
                                               const std::string& desktop_id) const {
   const auto* w = dynamic_cast<const WindowWindows*>(&window);
   if (!w) throw std::invalid_argument("Window is not a Windows window");

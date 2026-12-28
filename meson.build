@@ -50,7 +50,7 @@ if host_machine.system() == 'windows'
     appwindows_sources += files(
         'src/windows/window.getters.cc',
         'src/windows/window.setters.cc',
-        'src/windows/displays.cc',
+        'src/windows/desktops.cc',
         'src/windows/finder.cc',
         'src/windows/process.cc'
     )
@@ -67,7 +67,7 @@ elif host_machine.system() == 'linux'
         appwindows_sources += files(
             'src/x_server/window.getters.cc',
             'src/x_server/window.setters.cc',
-            'src/x_server/displays.cc',
+            'src/x_server/desktops.cc',
             'src/x_server/finder.cc',
             'src/x_server/process.cc'
         )
@@ -82,7 +82,7 @@ elif host_machine.system() == 'darwin'
     appwindows_sources += files(
         'src/macos/window.setters.mm',
         'src/macos/window.getters.mm',
-        'src/macos/displays.mm',
+        'src/macos/desktops.mm',
         'src/macos/finder.mm',
         'src/macos/process.mm'
     )

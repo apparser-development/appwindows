@@ -5,14 +5,12 @@ from __future__ import annotations
 import inspect
 from typing import Any, Callable, Dict, List, get_type_hints
 
-from .appwindows import (
-    Displays,
+from .appwindows import Desktops, Finder, Window
+from .appwindows.triggers import (
     Event,
     EventClosed,
     EventMoved,
     EventResized,
-    Finder,
-    Window,
     _Handlers,
     _get_process,
 )
@@ -20,7 +18,7 @@ from .appwindows import (
 _EVENT_TYPES = (EventMoved, EventResized, EventClosed)
 _DEPENDENCIES = {
     Window: "window",
-    Displays: "displays",
+    Desktops: "desktops",
     Finder: "finder",
 }
 
@@ -56,7 +54,7 @@ class Handlers:
                 annotation = annotations.get(parameter.name, parameter.annotation)
                 if annotation not in _DEPENDENCIES:
                     raise TypeError(
-                        "each handler parameter must be annotated as Window, Displays, or Finder"
+                        "each handler parameter must be annotated as Window, Desktops, or Finder"
                     )
                 dependencies.append((parameter, _DEPENDENCIES[annotation]))
 

@@ -53,7 +53,7 @@ void bind_triggers(py::module_& module) {
 
   py::class_<Context>(module, "_EventContext")
       .def_readonly("window", &Context::window)
-      .def_readonly("displays", &Context::displays)
+      .def_readonly("desktops", &Context::desktops)
       .def_readonly("finder", &Context::finder);
 
   py::class_<Handlers, std::shared_ptr<Handlers>>(module, "_Handlers")
@@ -85,7 +85,7 @@ void bind_triggers(py::module_& module) {
             if (!window) {
               throw py::value_error("window must not be None");
             }
-            self.start(Context{std::move(window), appwindows::get_displays(),
+            self.start(Context{std::move(window), appwindows::get_desktops(),
                                appwindows::get_finder()});
           },
           py::arg("window"), py::call_guard<py::gil_scoped_release>())

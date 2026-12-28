@@ -7,24 +7,24 @@
 #include "./exceptions/window_does_not_valid.h"
 #include "base_finder.h"
 #include "base_window.h"
-#include "base_display.h"
+#include "base_desktops.h"
 
 namespace py = pybind11;
 
 namespace appwindows::core {
 
-void bind_displays(py::module &m) {
-  py::class_<Display>(m, "Display", "Virtual desktop work area information")
-      .def_readonly("desktop_id", &Display::desktop_id)
-      .def_readonly("work_origin", &Display::work_origin)
-      .def_readonly("work_size", &Display::work_size);
-  py::class_<Displays, std::shared_ptr<Displays>>(m, "Displays", "Virtual desktop controls")
-      .def("get_display", &Displays::get_display,
+void bind_desktops(py::module &m) {
+  py::class_<Desktop>(m, "Desktop", "Virtual desktop work area information")
+      .def_readonly("desktop_id", &Desktop::desktop_id)
+      .def_readonly("work_origin", &Desktop::work_origin)
+      .def_readonly("work_size", &Desktop::work_size);
+  py::class_<Desktops, std::shared_ptr<Desktops>>(m, "Desktops", "Virtual desktop controls")
+      .def("get_desktop", &Desktops::get_desktop,
            "Get the virtual desktop containing a window (current Space on macOS).",
            py::arg("window"))
-      .def("get_desktop_ids", &Displays::get_desktop_ids,
+      .def("get_desktop_ids", &Desktops::get_desktop_ids,
            "Get virtual desktop IDs. Raises NotImplementedError on macOS.")
-      .def("move_window_to_desktop", &Displays::move_window_to_desktop,
+      .def("move_window_to_desktop", &Desktops::move_window_to_desktop,
            "Move a window to a virtual desktop. Raises NotImplementedError on macOS.",
            py::arg("window"), py::arg("desktop_id"));
 }

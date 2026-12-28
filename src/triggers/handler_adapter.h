@@ -33,8 +33,8 @@ template <class T>
 inline constexpr bool is_window_ref_v =
     std::is_same_v<T, core::Window&> || std::is_same_v<T, const core::Window&>;
 template <class T>
-inline constexpr bool is_displays_ref_v =
-    std::is_same_v<T, core::Displays&> || std::is_same_v<T, const core::Displays&>;
+inline constexpr bool is_desktops_ref_v =
+    std::is_same_v<T, core::Desktops&> || std::is_same_v<T, const core::Desktops&>;
 template <class T>
 inline constexpr bool is_finder_ref_v =
     std::is_same_v<T, core::Finder&> || std::is_same_v<T, const core::Finder&>;
@@ -44,14 +44,14 @@ decltype(auto) dependency(const Context& context) {
   if constexpr (is_window_ref_v<T>) {
     if (!context.window) throw std::invalid_argument("Context.window is null");
     return static_cast<T>(*context.window);
-  } else if constexpr (is_displays_ref_v<T>) {
-    if (!context.displays) throw std::invalid_argument("Context.displays is null");
-    return static_cast<T>(*context.displays);
+  } else if constexpr (is_desktops_ref_v<T>) {
+    if (!context.desktops) throw std::invalid_argument("Context.desktops is null");
+    return static_cast<T>(*context.desktops);
   } else if constexpr (is_finder_ref_v<T>) {
     if (!context.finder) throw std::invalid_argument("Context.finder is null");
     return static_cast<T>(*context.finder);
   } else {
-    static_assert(is_window_ref_v<T> || is_displays_ref_v<T> || is_finder_ref_v<T>,
+    static_assert(is_window_ref_v<T> || is_desktops_ref_v<T> || is_finder_ref_v<T>,
                   "handler arguments must be EventType const& and core dependency references");
   }
 }
@@ -71,7 +71,7 @@ template <class EventType, class Callable, class Tuple, std::size_t... I>
 constexpr bool valid_arguments(std::index_sequence<I...>) {
   return std::is_same_v<std::tuple_element_t<0, Tuple>, const EventType&> &&
          ((is_window_ref_v<std::tuple_element_t<I + 1, Tuple>> ||
-           is_displays_ref_v<std::tuple_element_t<I + 1, Tuple>> ||
+           is_desktops_ref_v<std::tuple_element_t<I + 1, Tuple>> ||
            is_finder_ref_v<std::tuple_element_t<I + 1, Tuple>>) && ...);
 }
 

@@ -17,18 +17,19 @@ PYBIND11_MODULE(appwindows, m) {
 
   auto geometry = m.def_submodule("geometry", "classes for work with geometry");
   auto exceptions = m.def_submodule("exceptions", "exception classes");
+  auto triggers = m.def_submodule("triggers", "window event handlers");
 
   appwindows::core::geometry::bind_geometry(geometry);
   appwindows::core::exceptions::bind_exceptions(exceptions);
 
   appwindows::core::bind_window(m);
   appwindows::core::bind_finder(m);
-  appwindows::core::bind_displays(m);
-  appwindows::triggers::bind_triggers(m);
+  appwindows::core::bind_desktops(m);
+  appwindows::triggers::bind_triggers(triggers);
 
   m.def("get_finder", &appwindows::get_finder,
         "Get the window finder instance\n\n"
         "Returns:\n"
         "    Finder: Instance of window finder interface");
-  m.def("get_displays", &appwindows::get_displays, "Get virtual desktop controls.");
+  m.def("get_desktops", &appwindows::get_desktops, "Get virtual desktop controls.");
 }
