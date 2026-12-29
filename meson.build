@@ -31,6 +31,7 @@ appwindows_sources = files(
     'src/appwindows.cc',
     'src/core/bind.cc',
     'src/core/platform.cc',
+    'src/core/app.h',
     'src/core/base_window.cc',
     'src/core/geometry/absolute/point.cc',
     'src/core/geometry/absolute/size.cc',
@@ -52,7 +53,8 @@ if host_machine.system() == 'windows'
         'src/windows/window.setters.cc',
         'src/windows/desktops.cc',
         'src/windows/finder.cc',
-        'src/windows/process.cc'
+        'src/windows/process.cc',
+        'src/windows/app.cc'
     )
     platform_args = ['-DWINDOWS_USED=1', '-DNOMINMAX']
     cpp = meson.get_compiler('cpp')
@@ -69,7 +71,8 @@ elif host_machine.system() == 'linux'
             'src/x_server/window.setters.cc',
             'src/x_server/desktops.cc',
             'src/x_server/finder.cc',
-            'src/x_server/process.cc'
+            'src/x_server/process.cc',
+            'src/posix/app.cc'
         )
         appwindows_inc = [appwindows_inc, include_directories('src/x_server')]
         platform_deps += [x11_dep]
@@ -84,7 +87,8 @@ elif host_machine.system() == 'darwin'
         'src/macos/window.getters.mm',
         'src/macos/desktops.mm',
         'src/macos/finder.mm',
-        'src/macos/process.mm'
+        'src/macos/process.mm',
+        'src/posix/app.cc'
     )
     appwindows_inc = [appwindows_inc, include_directories('src/macos')]
     platform_args += ['-DMACOS_USED=1']

@@ -7,4 +7,5 @@ __all__ = [
     "Window",
     "Desktops",
     "Desktop",
+    "App",
 ]

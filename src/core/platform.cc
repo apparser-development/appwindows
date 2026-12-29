@@ -1,4 +1,5 @@
 #include "platform.h"
+#include <utility>
 #ifdef WINDOWS_USED
 #include "../windows/desktops.h"
 #elif X_SERVER_USED
@@ -24,6 +25,8 @@
 #endif
 
 namespace appwindows {
+namespace windows { std::shared_ptr<core::App> create_app(std::string path); }
+namespace posix { std::shared_ptr<core::App> create_app(std::string path); }
 std::shared_ptr<core::Desktops> get_desktops() {
 #ifdef WINDOWS_USED
   return std::make_shared<windows::DesktopsWindows>();
@@ -55,6 +58,16 @@ std::shared_ptr<triggers::Process> get_process() {
   return std::make_shared<x_server::XServerProcess>();
 #elif MACOS_USED
   return std::make_shared<macos::MacOSProcess>();
+#else
+#error "Unsupported platform"
+#endif
+}
+
+std::shared_ptr<core::App> create_app(std::string path) {
+#ifdef WINDOWS_USED
+  return windows::create_app(std::move(path));
+#elif X_SERVER_USED || MACOS_USED
+  return posix::create_app(std::move(path));
 #else
 #error "Unsupported platform"
 #endif

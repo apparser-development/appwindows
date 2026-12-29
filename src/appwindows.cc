@@ -23,6 +23,7 @@ PYBIND11_MODULE(appwindows, m) {
   appwindows::core::exceptions::bind_exceptions(exceptions);
 
   appwindows::core::bind_window(m);
+  appwindows::core::bind_app(m);
   appwindows::core::bind_finder(m);
   appwindows::core::bind_desktops(m);
   appwindows::triggers::bind_triggers(triggers);

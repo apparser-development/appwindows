@@ -8,10 +8,25 @@
 #include "base_finder.h"
 #include "base_window.h"
 #include "base_desktops.h"
+#include "app.h"
+#include "platform.h"
 
 namespace py = pybind11;
 
 namespace appwindows::core {
+
+void bind_app(py::module &m) {
+  py::class_<App, std::shared_ptr<App>>(m, "App", "A launched application process")
+      .def(py::init([](std::string path) { return appwindows::create_app(std::move(path)); }),
+           py::arg("path"), "Create an application controller for an executable path.")
+      .def("start", &App::start, "Launch the application.", py::call_guard<py::gil_scoped_release>())
+      .def("stop", &App::stop,
+           "Request a graceful stop, then force-stop the launched process after a bounded wait if needed.",
+           py::call_guard<py::gil_scoped_release>())
+      .def("get_windows", &App::get_windows,
+           "Get windows owned by the launched process or its current descendants, enumerated on demand.",
+           py::call_guard<py::gil_scoped_release>());
+}
 
 void bind_desktops(py::module &m) {
   py::class_<Desktop>(m, "Desktop", "Virtual desktop work area information")

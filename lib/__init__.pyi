@@ -9,7 +9,7 @@ import numpy.typing
 import typing
 from . import exceptions
 from . import geometry
-__all__: list[str] = ['Finder', 'Window', 'Desktops', 'Desktop', 'exceptions', 'geometry', 'get_finder', 'get_desktops']
+__all__: list[str] = ['Finder', 'Window', 'Desktops', 'Desktop', 'App', 'exceptions', 'geometry', 'get_finder', 'get_desktops']
 class Finder:
     """
     Interface for finding application windows
@@ -215,6 +215,16 @@ class Window:
         Raises:
             appwindows.exceptions.WindowDoesNotValidException: If window is invalid
         """
+class App:
+    """Controller for an application process started from an executable path."""
+    def __init__(self, path: str) -> None: ...
+    def start(self) -> None:
+        """Launch the application. Raises RuntimeError if it is already running."""
+    def stop(self) -> None:
+        """Request a graceful stop, then force-stop after a bounded wait if needed."""
+    def get_windows(self) -> list[Window]:
+        """Enumerate windows owned by the launched process and its current descendants."""
+
 def get_finder() -> Finder:
     """
     Get the window finder instance
