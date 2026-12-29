@@ -2,10 +2,10 @@ from __future__ import annotations
 
 from typing import Callable, Type, TypeVar
 
-from .appwindows import Desktops, Finder, Window
-from .appwindows.triggers import Event, EventClosed, EventMoved, EventResized
+from ..appwindows import Desktops, Finder, Window
+from .events import Event as _Event
 
-_E = TypeVar("_E", bound=Event)
+_E = TypeVar("_E", bound=_Event)
 
 class Handlers:
     def __init__(self) -> None: ...

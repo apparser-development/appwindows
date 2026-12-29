@@ -5,17 +5,16 @@ from __future__ import annotations
 import inspect
 from typing import Any, Callable, Dict, List, get_type_hints
 
-from .appwindows import Desktops, Finder, Window
-from .appwindows.triggers import (
-    Event,
-    EventClosed,
-    EventMoved,
-    EventResized,
+from ..appwindows import Desktops, Finder, Window
+from ..appwindows.triggers import (
     _Handlers,
     _get_process,
 )
+from .events import EventClosed as _EventClosed
+from .events import EventMoved as _EventMoved
+from .events import EventResized as _EventResized
 
-_EVENT_TYPES = (EventMoved, EventResized, EventClosed)
+_EVENT_TYPES = (_EventMoved, _EventResized, _EventClosed)
 _DEPENDENCIES = {
     Window: "window",
     Desktops: "desktops",
@@ -106,10 +105,6 @@ def get_process() -> Process:
 
 
 __all__ = [
-    "EventClosed",
-    "Event",
-    "EventMoved",
-    "EventResized",
     "Handlers",
     "Process",
     "get_process",

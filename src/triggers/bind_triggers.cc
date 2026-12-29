@@ -39,15 +39,16 @@ std::type_index event_type_from_python(const py::handle& event_type) {
 }  // namespace
 
 void bind_triggers(py::module_& module) {
-  py::class_<Event, std::shared_ptr<Event>>(module, "Event")
+  auto events = module.def_submodule("events", "window event types");
+  py::class_<Event, std::shared_ptr<Event>>(events, "Event")
       .def("__str__", &Event::to_string);
-  py::class_<EventMoved, Event, std::shared_ptr<EventMoved>>(module,
+  py::class_<EventMoved, Event, std::shared_ptr<EventMoved>>(events,
                                                              "EventMoved")
       .def(py::init<>());
-  py::class_<EventResized, Event, std::shared_ptr<EventResized>>(module,
+  py::class_<EventResized, Event, std::shared_ptr<EventResized>>(events,
                                                                  "EventResized")
       .def(py::init<>());
-  py::class_<EventClosed, Event, std::shared_ptr<EventClosed>>(module,
+  py::class_<EventClosed, Event, std::shared_ptr<EventClosed>>(events,
                                                                "EventClosed")
       .def(py::init<>());
 

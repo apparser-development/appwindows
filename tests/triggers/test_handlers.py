@@ -8,7 +8,8 @@ from appwindows import (
     Finder,
     Window,
 )
-from appwindows.triggers import Event, EventClosed, EventMoved, EventResized, Handlers
+from appwindows.triggers import Handlers
+from appwindows.triggers.events import Event, EventClosed, EventMoved, EventResized
 
 
 class FakeHandlersNative:
