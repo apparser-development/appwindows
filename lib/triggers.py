@@ -89,7 +89,12 @@ class Process:
         self._native.add_handlers(handlers._native)
 
     def start(self, window: Window) -> None:
+        """Block while observing window events, until the window closes or stop() is called."""
         self._native.start(window)
+
+    def start_hidden(self, window: Window) -> None:
+        """Start observing window events in a background thread."""
+        self._native.start_hidden(window)
 
     def stop(self) -> None:
         self._native.stop()

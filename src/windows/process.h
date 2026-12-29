@@ -21,6 +21,7 @@ class WindowsProcess final : public triggers::Process {
 
   void add_handlers(std::shared_ptr<triggers::Handlers> handlers) override;
   void start(triggers::Context context) override;
+  void start_hidden(triggers::Context context) override;
   void stop() override;
 
  private:
@@ -41,6 +42,10 @@ class WindowsProcess final : public triggers::Process {
   std::mutex lifecycle_mutex_;
   std::mutex state_mutex_;
   std::condition_variable state_changed_;
+  std::condition_variable lifecycle_changed_;
+  bool blocking_start_active_ = false;
+  unsigned int blocking_stop_waiters_ = 0;
+  std::thread::id blocking_start_thread_;
   bool stop_requested_ = true;
   std::thread worker_;
   std::exception_ptr worker_error_;

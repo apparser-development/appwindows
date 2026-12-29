@@ -89,6 +89,16 @@ void bind_triggers(py::module_& module) {
                                appwindows::get_finder()});
           },
           py::arg("window"), py::call_guard<py::gil_scoped_release>())
+      .def(
+          "start_hidden",
+          [](Process& self, std::shared_ptr<core::Window> window) {
+            if (!window) {
+              throw py::value_error("window must not be None");
+            }
+            self.start_hidden(Context{std::move(window), appwindows::get_desktops(),
+                                      appwindows::get_finder()});
+          },
+          py::arg("window"), py::call_guard<py::gil_scoped_release>())
       .def("stop", &Process::stop,
            py::call_guard<py::gil_scoped_release>());
 

@@ -12,6 +12,7 @@ class Process {
   virtual ~Process() = default;
   virtual void add_handlers(std::shared_ptr<Handlers> handlers) = 0;
   virtual void start(Context context) = 0;
+  virtual void start_hidden(Context context) = 0;
   virtual void stop() = 0;
 };
 

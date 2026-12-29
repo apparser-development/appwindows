@@ -8,6 +8,7 @@ class FakeProcessNative:
     def __init__(self):
         self.handlers = []
         self.window = None
+        self.hidden_window = None
         self.stopped = False
 
     def add_handlers(self, handlers):
@@ -18,6 +19,9 @@ class FakeProcessNative:
 
     def stop(self):
         self.stopped = True
+
+    def start_hidden(self, window):
+        self.hidden_window = window
 
 
 def test_process_forwards_handlers_start_and_stop():
@@ -40,6 +44,16 @@ def test_process_rejects_non_handlers():
 
     with pytest.raises(TypeError, match="handlers must be"):
         process.add_handlers(object())
+
+
+def test_process_forwards_start_hidden():
+    native_process = FakeProcessNative()
+    process = Process(native_process)
+    window = object()
+
+    process.start_hidden(window)
+
+    assert native_process.hidden_window is window
 
 
 def test_get_process_returns_process(monkeypatch):

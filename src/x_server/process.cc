@@ -48,7 +48,64 @@ void XServerProcess::start(triggers::Context context) {
   if (active_process == this) {
     throw std::logic_error("cannot restart a process from its callback thread");
   }
-  std::lock_guard<std::mutex> lifecycle_lock(lifecycle_mutex_);
+  std::unique_lock<std::mutex> lifecycle_lock(lifecycle_mutex_);
+  if (blocking_start_active_) {
+    throw std::logic_error("Process already has a blocking start in progress");
+  }
+  lifecycle_changed_.wait(lifecycle_lock,
+                          [this] { return blocking_stop_waiters_ == 0; });
+  if (blocking_start_active_) {
+    throw std::logic_error("Process already has a blocking start in progress");
+  }
+  stop_requested_.store(true, std::memory_order_release);
+  if (worker_.joinable()) {
+    worker_.join();
+  }
+  worker_error_ = nullptr;
+
+  if (!context.window) {
+    throw std::invalid_argument("process context has no window");
+  }
+  const auto initial_validity = context.window->is_valid();
+  if (!initial_validity || !*initial_validity) {
+    throw std::invalid_argument("process window is not valid");
+  }
+
+  auto points = context.window->get_points();
+  auto size = context.window->get_size();
+  if (!points || !size) {
+    throw std::runtime_error("could not read initial window geometry");
+  }
+
+  const auto initial_position = points->get_left_top();
+  const auto initial_size = *size;
+  stop_requested_.store(false, std::memory_order_release);
+  blocking_start_active_ = true;
+  blocking_start_thread_ = std::this_thread::get_id();
+  lifecycle_lock.unlock();
+  watch(std::move(context), initial_position, initial_size);
+  lifecycle_lock.lock();
+  blocking_start_active_ = false;
+  blocking_start_thread_ = {};
+  lifecycle_changed_.notify_all();
+  const auto error = std::exchange(worker_error_, nullptr);
+  lifecycle_lock.unlock();
+  if (error) std::rethrow_exception(error);
+}
+
+void XServerProcess::start_hidden(triggers::Context context) {
+  if (active_process == this) {
+    throw std::logic_error("cannot restart a process from its callback thread");
+  }
+  std::unique_lock<std::mutex> lifecycle_lock(lifecycle_mutex_);
+  if (blocking_start_active_) {
+    throw std::logic_error("Process already has a blocking start in progress");
+  }
+  lifecycle_changed_.wait(lifecycle_lock,
+                          [this] { return blocking_stop_waiters_ == 0; });
+  if (blocking_start_active_) {
+    throw std::logic_error("Process already has a blocking start in progress");
+  }
   stop_requested_.store(true, std::memory_order_release);
   if (worker_.joinable()) {
     worker_.join();
@@ -85,7 +142,18 @@ void XServerProcess::stop_worker(bool propagate_error) {
 
   std::exception_ptr error;
   {
-    std::lock_guard<std::mutex> lifecycle_lock(lifecycle_mutex_);
+    std::unique_lock<std::mutex> lifecycle_lock(lifecycle_mutex_);
+    if (blocking_start_active_) {
+      if (blocking_start_thread_ == std::this_thread::get_id()) {
+        throw std::logic_error("cannot stop a process from its callback thread");
+      }
+      ++blocking_stop_waiters_;
+      stop_requested_.store(true, std::memory_order_release);
+      lifecycle_changed_.wait(lifecycle_lock,
+                              [this] { return !blocking_start_active_; });
+      --blocking_stop_waiters_;
+      lifecycle_changed_.notify_all();
+    }
     stop_requested_.store(true, std::memory_order_release);
     if (worker_.joinable()) {
       worker_.join();

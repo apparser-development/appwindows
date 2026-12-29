@@ -28,7 +28,52 @@ void MacOSProcess::add_handlers(
 void MacOSProcess::start(triggers::Context context) {
   if (!context.window) throw std::invalid_argument("context window must not be null");
 
-  std::lock_guard<std::mutex> lifecycle_lock(lifecycle_mutex_);
+  std::unique_lock<std::mutex> lifecycle_lock(lifecycle_mutex_);
+  if (blocking_start_active_) {
+    throw std::logic_error("Process already has a blocking start in progress");
+  }
+  lifecycle_changed_.wait(lifecycle_lock,
+                          [this] { return blocking_stop_waiters_ == 0; });
+  if (blocking_start_active_) {
+    throw std::logic_error("Process already has a blocking start in progress");
+  }
+  stop_locked();
+  {
+    std::lock_guard<std::mutex> lock(state_mutex_);
+    stop_requested_ = false;
+    worker_error_ = nullptr;
+  }
+  blocking_start_active_ = true;
+  blocking_start_thread_ = std::this_thread::get_id();
+  lifecycle_lock.unlock();
+
+  run(std::move(context));
+
+  lifecycle_lock.lock();
+  blocking_start_active_ = false;
+  blocking_start_thread_ = {};
+  lifecycle_changed_.notify_all();
+  std::exception_ptr error;
+  {
+    std::lock_guard<std::mutex> lock(state_mutex_);
+    error = std::exchange(worker_error_, nullptr);
+  }
+  lifecycle_lock.unlock();
+  if (error) std::rethrow_exception(error);
+}
+
+void MacOSProcess::start_hidden(triggers::Context context) {
+  if (!context.window) throw std::invalid_argument("context window must not be null");
+
+  std::unique_lock<std::mutex> lifecycle_lock(lifecycle_mutex_);
+  if (blocking_start_active_) {
+    throw std::logic_error("Process already has a blocking start in progress");
+  }
+  lifecycle_changed_.wait(lifecycle_lock,
+                          [this] { return blocking_stop_waiters_ == 0; });
+  if (blocking_start_active_) {
+    throw std::logic_error("Process already has a blocking start in progress");
+  }
   stop_locked();
   {
     std::lock_guard<std::mutex> lock(state_mutex_);
@@ -45,8 +90,23 @@ void MacOSProcess::start(triggers::Context context) {
 }
 
 void MacOSProcess::stop() {
-  std::lock_guard<std::mutex> lifecycle_lock(lifecycle_mutex_);
-  stop_locked();
+  std::unique_lock<std::mutex> lifecycle_lock(lifecycle_mutex_);
+  if (blocking_start_active_) {
+    if (blocking_start_thread_ == std::this_thread::get_id()) {
+      throw std::logic_error("Process cannot stop itself from its callback");
+    }
+    ++blocking_stop_waiters_;
+    {
+      std::lock_guard<std::mutex> lock(state_mutex_);
+      stop_requested_ = true;
+    }
+    state_changed_.notify_all();
+    lifecycle_changed_.wait(lifecycle_lock, [this] { return !blocking_start_active_; });
+    --blocking_stop_waiters_;
+    lifecycle_changed_.notify_all();
+  } else {
+    stop_locked();
+  }
 
   std::exception_ptr error;
   {

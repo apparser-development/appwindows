@@ -2,6 +2,7 @@
 
 #include <atomic>
 #include <exception>
+#include <condition_variable>
 #include <memory>
 #include <mutex>
 #include <thread>
@@ -21,6 +22,7 @@ class XServerProcess final : public triggers::Process {
 
   void add_handlers(std::shared_ptr<triggers::Handlers> handlers) override;
   void start(triggers::Context context) override;
+  void start_hidden(triggers::Context context) override;
   void stop() override;
 
  private:
@@ -32,6 +34,10 @@ class XServerProcess final : public triggers::Process {
   void stop_worker(bool propagate_error);
 
   std::mutex lifecycle_mutex_;
+  std::condition_variable lifecycle_changed_;
+  bool blocking_start_active_ = false;
+  unsigned int blocking_stop_waiters_ = 0;
+  std::thread::id blocking_start_thread_;
   std::mutex handlers_mutex_;
   std::vector<std::shared_ptr<triggers::Handlers>> handlers_;
   std::atomic<bool> stop_requested_{true};
