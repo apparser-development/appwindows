@@ -24,13 +24,13 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Set up Python 3.14
+      - name: Set up Python 3.13
         uses: actions/setup-python@v5
         with:
-          python-version: '3.14'
+          python-version: '3.13'
 
       - name: Install cibuildwheel
-        run: pip install "cibuildwheel>=3.3.0"
+        run: pip install cibuildwheel==4.3.1
 
       - name: Set up MSVC (Windows only)
         if: runner.os == 'Windows'
@@ -43,7 +43,7 @@ jobs:
       - name: Build wheels AMD64/x86_64
         run: python -m cibuildwheel --output-dir wheelhouse
         env:
-          CIBW_BUILD: "cp314-*"
+          CIBW_BUILD: "cp313-*"
           CIBW_SKIP: "*-musllinux_*"
           CIBW_ARCHS_LINUX: "x86_64"
           CIBW_ARCHS_WINDOWS: "AMD64"
@@ -84,7 +84,7 @@ jobs:
           retention-days: 7
 
   test_windows:
-    name: Test on Windows (Python 3.14)
+    name: Test on Windows (Python 3.13)
     needs: build_wheels
     runs-on: windows-latest
     timeout-minutes: 15
@@ -94,10 +94,10 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Set up Python 3.14
+      - name: Set up Python 3.13
         uses: actions/setup-python@v5
         with:
-          python-version: '3.14'
+          python-version: '3.13'
 
       - name: Download wheels artifact
         uses: actions/download-artifact@v4
@@ -111,9 +111,9 @@ jobs:
 
       - name: Install wheel
         run: |
-          $wheel = Get-ChildItem -Path "./wheelhouse/*cp314*.whl" -ErrorAction SilentlyContinue | Select-Object -First 1
+          $wheel = Get-ChildItem -Path "./wheelhouse/*cp313*.whl" -ErrorAction SilentlyContinue | Select-Object -First 1
           if (-not $wheel) {
-            Write-Error "No cp314 wheel found in ./wheelhouse"
+            Write-Error "No cp313 wheel found in ./wheelhouse"
             exit 1
           }
           Write-Host "Installing wheel: $($wheel.FullName)"
@@ -127,7 +127,7 @@ jobs:
         shell: powershell
 
   test_linux:
-    name: Test on Linux (Python 3.14)
+    name: Test on Linux (Python 3.13)
     needs: build_wheels
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -137,10 +137,10 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Set up Python 3.14
+      - name: Set up Python 3.13
         uses: actions/setup-python@v5
         with:
-          python-version: '3.14'
+          python-version: '3.13'
 
       - name: Install X11 dependencies
         run: |
@@ -165,9 +165,9 @@ jobs:
 
       - name: Install wheel
         run: |
-          wheel=$(find ./wheelhouse -name "*cp314*.whl" -print -quit)
+          wheel=$(find ./wheelhouse -name "*cp313*.whl" -print -quit)
           if [ -z "$wheel" ]; then
-            echo "Error: No cp314 wheel found in ./wheelhouse"
+            echo "Error: No cp313 wheel found in ./wheelhouse"
             exit 1
           fi
           echo "Installing wheel: $wheel"
@@ -191,7 +191,7 @@ jobs:
           DISPLAY: ":99"
 
   test_macos:
-    name: Test on macOS (Python 3.14)
+    name: Test on macOS (Python 3.13)
     needs: build_wheels
     runs-on: macos-latest
     if: ${{ needs.build_wheels.result == 'success' }}
@@ -200,10 +200,10 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Set up Python 3.14
+      - name: Set up Python 3.13
         uses: actions/setup-python@v5
         with:
-          python-version: '3.14'
+          python-version: '3.13'
 
       - name: Download wheels artifact
         uses: actions/download-artifact@v4
@@ -219,14 +219,14 @@ jobs:
           # Определяем архитектуру runner'а
           ARCH=$(uname -m)
           if [[ "$ARCH" == "arm64" || "$ARCH" == "ARM64" ]]; then
-            WHEEL_PATTERN="*cp314*arm64*.whl"
+            WHEEL_PATTERN="*cp313*arm64*.whl"
           else
-            WHEEL_PATTERN="*cp314*x86_64*.whl"
+            WHEEL_PATTERN="*cp313*x86_64*.whl"
           fi
           
           wheel=$(find ./wheelhouse -name "$WHEEL_PATTERN" -print -quit)
           if [ -z "$wheel" ]; then
-            echo "Error: No matching cp314 wheel found for architecture $ARCH"
+            echo "Error: No matching cp313 wheel found for architecture $ARCH"
             ls -la ./wheelhouse/
             exit 1
           fi
