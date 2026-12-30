@@ -33,6 +33,7 @@ public:
   AXUIElementRef get_window_ref() const;
 
   void set_minimize(bool is_minimize) override;
+  void set_active(bool is_active) override;
   void set_fullscreen(bool is_fullscreen) override;
   void resize(core::AbsoluteSize size) override;
   void move(core::AbsolutePoint point) override;

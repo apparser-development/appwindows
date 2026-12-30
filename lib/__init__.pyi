@@ -12,7 +12,10 @@ from . import geometry
 __all__: list[str] = ['Finder', 'Window', 'Desktops', 'Desktop', 'Monitors', 'Monitor', 'App', 'exceptions', 'geometry', 'get_finder', 'get_desktops', 'get_monitors']
 class Finder:
     """
-    Interface for finding application windows
+    Interface for finding application windows.
+
+    Window enumeration and hit-testing return platform-eligible windows; the
+    active window is None when the platform cannot identify one.
     """
     def get_all_titles(self) -> list[str]:
         """
@@ -31,7 +34,15 @@ class Finder:
     def get_active_window(self) -> typing.Optional[Window]:
         """Get the currently active application window, or None if unavailable."""
     def get_window_at(self, point: geometry.Point) -> typing.Optional[Window]:
-        """Find the top eligible visible window at a screen coordinate, or None."""
+        """Find the top eligible visible window containing a screen point.
+
+        Args:
+            point: Absolute screen coordinates.
+
+        Returns:
+            The frontmost eligible visible window at the point, or None when
+            no eligible window contains it.
+        """
     def get_os(self) -> str:
         """
         Get os and graphical shell
@@ -44,13 +55,13 @@ class Finder:
         Find window by process id
         
         Args:
-            process_id (int): Window title to search for
+            process_id (int): Process ID to search for
         
         Returns:
-            Window | None: Found window or null if window does not exist
+            Window: The matching window.
         
         Raises:
-            appwindows.exceptions.WindowDoesNotFoundxception: If window is not found
+            appwindows.exceptions.WindowDoesNotFoundException: If window is not found
         """
     def get_window_by_title(self, title: str) -> Window:
         """
@@ -63,7 +74,7 @@ class Finder:
             Window: Found window
         
         Raises:
-            appwindows.exceptions.WindowDoesNotFoundxception: If window is not found
+            appwindows.exceptions.WindowDoesNotFoundException: If window is not found
         """
 class Window:
     """
@@ -164,10 +175,44 @@ class Window:
 
         Raises WindowDoesNotValidException if the window is invalid.
         """
+    def set_active(self, is_active: bool) -> None:
+        """Request activation or transfer activation away from this window.
+
+        When ``is_active`` is False, the request transfers focus to an
+        available alternative window or application without minimizing or
+        hiding this window. It does nothing if the window is already in the
+        requested state. The operating system may deny the request.
+
+        Args:
+            is_active: True to request activation; False to transfer activation
+                away from this window.
+
+        Raises:
+            appwindows.exceptions.WindowDoesNotValidException: If the window is invalid.
+        """
+    @typing.overload
+    def move(self, point: geometry.RelativePoint, use_monitor: bool = False) -> None:
+        """Move to a position expressed as a fraction of an available area.
+
+        Args:
+            point: Relative x and y coordinates. By default they are scaled
+                against the virtual desktop work area. Set ``use_monitor`` to
+                scale against the full bounds of the monitor containing the
+                window.
+            use_monitor: Use full monitor bounds instead of the desktop work
+                area. Defaults to False.
+
+        Raises:
+            appwindows.exceptions.WindowDoesNotValidException: If the window is invalid.
+        """
+
     @typing.overload
     def move(self, point: geometry.Point) -> None:
         """
-        Move window to specified position
+        Move window to an absolute screen position.
+
+        Use the ``RelativePoint`` overload to position the window as a
+        fraction of the desktop work area or its monitor bounds.
         
         Args:
             point (appwindows.geometry.Point): New window position
@@ -176,13 +221,29 @@ class Window:
             appwindows.exceptions.WindowDoesNotValidException: If window is invalid
         """
     @typing.overload
-    def move(self, point: geometry.RelativePoint, use_monitor: bool = False) -> None:
-        """Move relative to the desktop work area, or full monitor bounds when use_monitor is true."""
+    def resize(self, size: geometry.RelativeSize, use_monitor: bool = False) -> None:
+        """Resize to dimensions expressed as fractions of an available area.
+
+        Args:
+            size: Relative width and height. By default they are scaled
+                against the virtual desktop work area. Set ``use_monitor`` to
+                scale against the full bounds of the monitor containing the
+                window.
+            use_monitor: Use full monitor bounds instead of the desktop work
+                area. Defaults to False.
+
+        Raises:
+            appwindows.exceptions.InvalidSizeException: If the resulting size is invalid.
+            appwindows.exceptions.WindowDoesNotValidException: If the window is invalid.
+        """
 
     @typing.overload
     def resize(self, size: geometry.Size) -> None:
         """
-        Resize the window
+        Resize the window to absolute pixel dimensions.
+
+        Use the ``RelativeSize`` overload to size it as a fraction of the
+        desktop work area or its monitor bounds.
         
         Args:
             size (appwindows.geometry.Size): New window dimensions
@@ -191,26 +252,22 @@ class Window:
             appwindows.exceptions.InvalidSizeException: If size is invalid
             appwindows.exceptions.WindowDoesNotValidException: If window is invalid
         """
-    @typing.overload
-    def resize(self, size: geometry.RelativeSize, use_monitor: bool = False) -> None:
-        """Resize relative to the desktop work area, or full monitor bounds when use_monitor is true."""
-
     def set_fullscreen(self, is_maximize: bool) -> None:
         """
         Maximize or restore the window
         
         Args:
-            is_fullscreen (bool): True to window on fullscreen
+            is_maximize (bool): True to maximize the window
         
         Raises:
             appwindows.exceptions.WindowDoesNotValidException: If window is invalid
         """
     def set_minimize(self, is_minimize: bool) -> None:
         """
-        Set window active state
+        Minimize or restore the window.
         
         Args:
-            is_minimize (bool): True to activate window
+            is_minimize (bool): True to minimize the window
         
         Raises:
             appwindows.exceptions.WindowDoesNotValidException: If window is invalid
@@ -248,7 +305,11 @@ def get_finder() -> Finder:
     """
 
 class Desktop:
-    """Virtual desktop work area information."""
+    """Virtual desktop work area information.
+
+    ``desktop_id`` may be None on platforms without a desktop identifier.
+    On macOS this describes the current Space.
+    """
     @property
     def desktop_id(self) -> typing.Optional[str]: ...
     @property
@@ -257,9 +318,11 @@ class Desktop:
     def work_size(self) -> geometry.Size: ...
 
 class Desktops:
-    """Virtual desktop controls."""
-    def get_desktop(self, window: Window) -> Desktop: ...
-    def get_desktop_ids(self) -> list[str]: ...
+    """Virtual desktop queries."""
+    def get_desktop(self, window: Window) -> Desktop:
+        """Get the virtual desktop containing a window (current Space on macOS)."""
+    def get_desktop_ids(self) -> list[str]:
+        """Get virtual desktop IDs; raises NotImplementedError on macOS."""
 
 def get_desktops() -> Desktops:
     """Get virtual desktop controls."""
@@ -276,9 +339,15 @@ class Monitor:
     def work_size(self) -> geometry.Size: ...
 
 class Monitors:
-    """Monitor controls."""
-    def get_all_monitors(self) -> list[Monitor]: ...
-    def get_monitor(self, window: Window) -> Monitor: ...
+    """Monitor geometry queries."""
+    def get_all_monitors(self) -> list[Monitor]:
+        """Get monitor geometries in stable platform enumeration order."""
+    def get_monitor(self, window: Window) -> Monitor:
+        """Get the monitor with the largest window intersection.
+
+        Ties and windows outside all monitors use the monitor ordered first by
+        y, x, width, then height.
+        """
 
 def get_monitors() -> Monitors:
     """Get monitor controls."""

@@ -34,6 +34,7 @@ class Window {
   [[nodiscard]] virtual std::unique_ptr<AbsoluteSize> get_min_size() = 0;
 
   virtual void set_minimize(bool is_minimize) = 0;
+  virtual void set_active(bool is_active) = 0;
   virtual void set_fullscreen(bool is_fullscreen) = 0;
   virtual void resize(AbsoluteSize size) = 0;
   virtual void move(AbsolutePoint point) = 0;

@@ -2,6 +2,7 @@
 
 #include <X11/Xlib.h>
 #include <X11/Xutil.h>
+#include <X11/Xatom.h>
 
 #include <algorithm>
 #include <climits>
@@ -96,6 +97,72 @@ void WindowXServer::set_minimize(const bool is_minimize) {
              SubstructureRedirectMask | SubstructureNotifyMask, &event);
   XFlush(display);
   XCloseDisplay(display);
+}
+
+void WindowXServer::set_active(const bool is_active) {
+  if (!*is_valid()) throw core::exceptions::WindowDoesNotValidException();
+  if (is_active == this->is_active()) return;
+
+  auto display = FinderXServer::open_display();
+  std::unique_ptr<Display, decltype(&XCloseDisplay)> display_guard(display, &XCloseDisplay);
+  const WindowX root = DefaultRootWindow(display);
+  const Atom supported = XInternAtom(display, "_NET_SUPPORTING_WM_CHECK", True);
+  bool has_window_manager = false;
+  if (supported != None) {
+    Atom type = None;
+    int format = 0;
+    unsigned long count = 0, remaining = 0;
+    unsigned char* data = nullptr;
+    if (XGetWindowProperty(display, root, supported, 0, 1, False, XA_WINDOW,
+                           &type, &format, &count, &remaining, &data) == Success &&
+        type == XA_WINDOW && format == 32 && count == 1 && data)
+      has_window_manager = true;
+    if (data) XFree(data);
+  }
+
+  WindowX destination = window_;
+  if (!is_active) {
+    destination = None;
+    const auto windows = appwindows::get_finder()->get_all_windows();
+    for (const auto& candidate : windows) {
+      const auto native = std::dynamic_pointer_cast<WindowXServer>(candidate);
+      if (native && native->get_native_window() != window_ && *candidate->is_valid() &&
+          !candidate->is_minimized().value_or(false)) {
+        XWindowAttributes attrs{};
+        ScopedXErrorHandler errors(display);
+        const bool viewable = XGetWindowAttributes(display, native->get_native_window(), &attrs) &&
+                              attrs.map_state == IsViewable;
+        errors.sync();
+        if (viewable && errors.error_code() == 0) {
+          destination = native->get_native_window();
+          break;
+        }
+      }
+    }
+    if (destination == None) return;
+  }
+
+  ScopedXErrorHandler errors(display);
+  if (has_window_manager) {
+    const Atom active = XInternAtom(display, "_NET_ACTIVE_WINDOW", False);
+    XEvent event{};
+    event.xclient.type = ClientMessage;
+    event.xclient.window = destination;
+    event.xclient.message_type = active;
+    event.xclient.format = 32;
+    event.xclient.data.l[0] = 1;  // normal application request
+    event.xclient.data.l[1] = CurrentTime;
+    XSendEvent(display, root, False,
+               SubstructureRedirectMask | SubstructureNotifyMask, &event);
+  } else {
+    // Without a window manager there is no EWMH activation service to request.
+    XWindowAttributes attrs{};
+    if (!XGetWindowAttributes(display, destination, &attrs) ||
+        attrs.map_state != IsViewable) return;
+    XSetInputFocus(display, destination, RevertToPointerRoot, CurrentTime);
+  }
+  errors.sync();
+  XFlush(display);
 }
 
 void WindowXServer::resize(const core::AbsoluteSize size) {

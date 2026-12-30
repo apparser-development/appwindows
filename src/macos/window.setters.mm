@@ -8,6 +8,13 @@
 
 namespace appwindows::macos {
 
+void WindowMacOS::set_active(const bool is_active) {
+    if (!*is_valid()) throw core::exceptions::WindowDoesNotValidException();
+    if (is_active == this->is_active()) return;
+    if (is_active) to_foreground();
+    else to_background();
+}
+
 void WindowMacOS::set_minimize(bool is_minimize) {
     if (!*is_valid()) throw core::exceptions::WindowDoesNotValidException();
     CFBooleanRef minimize_value = is_minimize ? kCFBooleanTrue : kCFBooleanFalse;

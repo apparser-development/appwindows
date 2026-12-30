@@ -190,6 +190,11 @@ void bind_window(py::module &m) {
            "    appwindows.exceptions.WindowDoesNotValidException: If window "
            "is invalid",
            py::arg("is_minimize"))
+      .def("set_active", &Window::set_active,
+           "Request that this window become active, or transfer activation away from it. "
+           "The request is best effort and may be denied by the operating system. "
+           "Raises WindowDoesNotValidException if this window is invalid.",
+           py::arg("is_active"), py::call_guard<py::gil_scoped_release>())
       .def("set_fullscreen", &Window::set_fullscreen,
            "Maximize or restore the window\n\n"
            "Args:\n"

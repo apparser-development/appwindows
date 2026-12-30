@@ -27,6 +27,7 @@ class WindowXServer final : public core::Window {
   [[nodiscard]] std::unique_ptr<core::AbsoluteSize> get_max_size() override;
 
   void set_minimize(bool is_minimize) override;
+  void set_active(bool is_active) override;
   void set_fullscreen(bool is_fullscreen) override;
   void resize(core::AbsoluteSize size) override;
   void move(core::AbsolutePoint point) override;
