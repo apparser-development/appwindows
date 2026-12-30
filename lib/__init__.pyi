@@ -9,7 +9,7 @@ import numpy.typing
 import typing
 from . import exceptions
 from . import geometry
-__all__: list[str] = ['Finder', 'Window', 'Desktops', 'Desktop', 'App', 'exceptions', 'geometry', 'get_finder', 'get_desktops']
+__all__: list[str] = ['Finder', 'Window', 'Desktops', 'Desktop', 'Monitors', 'Monitor', 'App', 'exceptions', 'geometry', 'get_finder', 'get_desktops', 'get_monitors']
 class Finder:
     """
     Interface for finding application windows
@@ -166,8 +166,8 @@ class Window:
             appwindows.exceptions.WindowDoesNotValidException: If window is invalid
         """
     @typing.overload
-    def move(self, point: geometry.RelativePoint) -> None:
-        """Move relative to the virtual desktop work area containing the window."""
+    def move(self, point: geometry.RelativePoint, use_monitor: bool = False) -> None:
+        """Move relative to the desktop work area, or full monitor bounds when use_monitor is true."""
 
     @typing.overload
     def resize(self, size: geometry.Size) -> None:
@@ -182,8 +182,8 @@ class Window:
             appwindows.exceptions.WindowDoesNotValidException: If window is invalid
         """
     @typing.overload
-    def resize(self, size: geometry.RelativeSize) -> None:
-        """Resize relative to the virtual desktop work area containing the window."""
+    def resize(self, size: geometry.RelativeSize, use_monitor: bool = False) -> None:
+        """Resize relative to the desktop work area, or full monitor bounds when use_monitor is true."""
 
     def set_fullscreen(self, is_maximize: bool) -> None:
         """
@@ -253,3 +253,22 @@ class Desktops:
 
 def get_desktops() -> Desktops:
     """Get virtual desktop controls."""
+
+class Monitor:
+    """Monitor geometry and work area."""
+    @property
+    def origin(self) -> geometry.Point: ...
+    @property
+    def size(self) -> geometry.Size: ...
+    @property
+    def work_origin(self) -> geometry.Point: ...
+    @property
+    def work_size(self) -> geometry.Size: ...
+
+class Monitors:
+    """Monitor controls."""
+    def get_all_monitors(self) -> list[Monitor]: ...
+    def get_monitor(self, window: Window) -> Monitor: ...
+
+def get_monitors() -> Monitors:
+    """Get monitor controls."""

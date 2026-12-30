@@ -8,6 +8,7 @@
 #include "base_finder.h"
 #include "base_window.h"
 #include "base_desktops.h"
+#include "base_monitors.h"
 #include "app.h"
 #include "platform.h"
 
@@ -39,6 +40,19 @@ void bind_desktops(py::module &m) {
            py::arg("window"))
       .def("get_desktop_ids", &Desktops::get_desktop_ids,
            "Get virtual desktop IDs. Raises NotImplementedError on macOS.");
+}
+
+void bind_monitors(py::module &m) {
+  py::class_<Monitor>(m, "Monitor", "Monitor geometry and work area")
+      .def_readonly("origin", &Monitor::origin)
+      .def_readonly("size", &Monitor::size)
+      .def_readonly("work_origin", &Monitor::work_origin)
+      .def_readonly("work_size", &Monitor::work_size);
+  py::class_<Monitors, std::shared_ptr<Monitors>>(m, "Monitors", "Monitor controls")
+      .def("get_all_monitors", &Monitors::get_all_monitors,
+           "Get monitor geometries in stable platform enumeration order.")
+      .def("get_monitor", &Monitors::get_monitor, py::arg("window"),
+           "Get the monitor with the largest window intersection. Ties and windows outside all monitors use the monitor ordered first by y, x, width, then height.");
 }
 
 void bind_window(py::module &m) {
@@ -174,8 +188,9 @@ void bind_window(py::module &m) {
            "    appwindows.exceptions.InvalidSizeException: If size is invalid\n"
            "    appwindows.exceptions.WindowDoesNotValidException: If window is invalid",
            py::arg("size"), py::call_guard<py::gil_scoped_release>())
-      .def("resize", py::overload_cast<const RelativeSize&>(&Window::resize),
-           "Resize the window relative to the virtual desktop work area", py::arg("size"),
+      .def("resize", py::overload_cast<const RelativeSize&, bool>(&Window::resize),
+           "Resize relative to the virtual desktop work area or full monitor bounds", py::arg("size"),
+           py::arg("use_monitor") = false,
            py::call_guard<py::gil_scoped_release>())
       .def("move", py::overload_cast<AbsolutePoint>(&Window::move),
            "Move window to specified position\n\n"
@@ -185,8 +200,9 @@ void bind_window(py::module &m) {
            "    appwindows.exceptions.WindowDoesNotValidException: If window "
            "is invalid",
            py::arg("point"), py::call_guard<py::gil_scoped_release>())
-      .def("move", py::overload_cast<const RelativePoint&>(&Window::move),
-           "Move window relative to the virtual desktop work area", py::arg("point"),
+      .def("move", py::overload_cast<const RelativePoint&, bool>(&Window::move),
+           "Move relative to the virtual desktop work area or full monitor bounds", py::arg("point"),
+           py::arg("use_monitor") = false,
            py::call_guard<py::gil_scoped_release>())
       .def("close", &Window::close,
            "Request that the window close. The "

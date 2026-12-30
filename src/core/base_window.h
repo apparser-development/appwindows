@@ -33,8 +33,8 @@ class Window {
   virtual void set_fullscreen(bool is_fullscreen) = 0;
   virtual void resize(AbsoluteSize size) = 0;
   virtual void move(AbsolutePoint point) = 0;
-  void resize(const RelativeSize& size);
-  void move(const RelativePoint& point);
+  void resize(const RelativeSize& size, bool use_monitor = false);
+  void move(const RelativePoint& point, bool use_monitor = false);
   virtual void close() = 0;
   virtual void to_foreground() = 0;
   virtual void to_background() = 0;

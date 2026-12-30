@@ -33,6 +33,7 @@ appwindows_sources = files(
     'src/core/platform.cc',
     'src/core/app.h',
     'src/core/base_window.cc',
+    'src/core/base_monitors.cc',
     'src/core/geometry/absolute/point.cc',
     'src/core/geometry/absolute/size.cc',
     'src/core/geometry/relative/point.cc',
@@ -53,6 +54,7 @@ if host_machine.system() == 'windows'
         'src/windows/window.getters.cc',
         'src/windows/window.setters.cc',
         'src/windows/desktops.cc',
+        'src/windows/monitors.cc',
         'src/windows/finder.cc',
         'src/windows/app.cc'
     )
@@ -64,17 +66,23 @@ if host_machine.system() == 'windows'
 
 elif host_machine.system() == 'linux'
     x11_dep = dependency('x11', required: false)
+    xrandr_dep = dependency('xrandr', version: '>=1.5', required: false)
     is_x11 = x11_dep.found()
     if is_x11
         appwindows_sources += files(
             'src/x_server/window.getters.cc',
             'src/x_server/window.setters.cc',
             'src/x_server/desktops.cc',
+            'src/x_server/monitors.cc',
             'src/x_server/finder.cc',
             'src/posix/app.cc'
         )
         appwindows_inc = [appwindows_inc, include_directories('src/x_server')]
         platform_deps += [x11_dep]
+        if xrandr_dep.found()
+            platform_deps += [xrandr_dep]
+            platform_args += ['-DHAVE_XRANDR=1']
+        endif
         platform_args += ['-DX_SERVER_USED=1']
     else
         error('For succsesful compile need x11 library')
@@ -85,6 +93,7 @@ elif host_machine.system() == 'darwin'
         'src/macos/window.setters.mm',
         'src/macos/window.getters.mm',
         'src/macos/desktops.mm',
+        'src/macos/monitors.mm',
         'src/macos/finder.mm',
         'src/posix/app.cc'
     )

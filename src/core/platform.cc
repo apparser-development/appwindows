@@ -2,10 +2,13 @@
 #include <utility>
 #ifdef WINDOWS_USED
 #include "../windows/desktops.h"
+#include "../windows/monitors.h"
 #elif X_SERVER_USED
 #include "../x_server/desktops.h"
+#include "../x_server/monitors.h"
 #elif MACOS_USED
 #include "../macos/desktops.h"
+#include "../macos/monitors.h"
 #endif
 
 #include "../triggers/base_process.h"
@@ -28,6 +31,18 @@ std::shared_ptr<core::Desktops> get_desktops() {
   return std::make_shared<x_server::DesktopsXServer>();
 #elif MACOS_USED
   return std::make_shared<macos::DesktopsMacOS>();
+#else
+#error "Unsupported platform"
+#endif
+}
+
+std::shared_ptr<core::Monitors> get_monitors() {
+#ifdef WINDOWS_USED
+  return std::make_shared<windows::MonitorsWindows>();
+#elif X_SERVER_USED
+  return std::make_shared<x_server::MonitorsXServer>();
+#elif MACOS_USED
+  return std::make_shared<macos::MonitorsMacOS>();
 #else
 #error "Unsupported platform"
 #endif
