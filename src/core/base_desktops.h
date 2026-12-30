@@ -22,7 +22,6 @@ class Desktops {
   virtual ~Desktops() = default;
   virtual Desktop get_desktop(const Window& window) const = 0;
   virtual std::vector<std::string> get_desktop_ids() const = 0;
-  virtual void move_window_to_desktop(const Window&, const std::string& desktop_id) const = 0;
 };
 
 }  // namespace appwindows::core

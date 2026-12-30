@@ -13,7 +13,6 @@
 #include <string>
 #include <tuple>
 #include <utility>
-#include "../core/exceptions/permission_denied.h"
 #include "../core/exceptions/window_does_not_valid.h"
 
 #include "window.h"
@@ -179,30 +178,6 @@ std::vector<std::string> DesktopsWindows::get_desktop_ids() const {
     ids.push_back(format_guid(id));
   }
   return ids;
-}
-
-void DesktopsWindows::move_window_to_desktop(const core::Window& window,
-                                              const std::string& desktop_id) const {
-  const auto* w = dynamic_cast<const WindowWindows*>(&window);
-  if (!w) throw std::invalid_argument("Window is not a Windows window");
-  if (!w->get_hwnd() || !IsWindow(w->get_hwnd()))
-    throw core::exceptions::WindowDoesNotValidException();
-  if (desktop_id.size() != 38 || desktop_id.front() != '{' || desktop_id.back() != '}')
-    throw std::invalid_argument("Invalid virtual desktop ID");
-  std::wstring wide(desktop_id.begin(), desktop_id.end());
-  GUID id{};
-  if (FAILED(IIDFromString(wide.c_str(), &id)) || IsEqualGUID(id, GUID_NULL))
-    throw std::invalid_argument("Invalid virtual desktop ID");
-  ComInitialization com;
-  auto manager = create_manager();
-  HRESULT hr = manager.p->MoveWindowToDesktop(w->get_hwnd(), id);
-  if (hr == E_ACCESSDENIED) throw core::exceptions::PermissionDeniedException();
-  if (FAILED(hr)) throw std::runtime_error("Unable to move window to virtual desktop");
-  GUID actual{};
-  hr = manager.p->GetWindowDesktopId(w->get_hwnd(), &actual);
-  if (FAILED(hr)) throw std::runtime_error("Unable to verify virtual desktop move");
-  if (!IsEqualGUID(id, actual))
-    throw std::runtime_error("Window did not move to the requested virtual desktop");
 }
 
 }  // namespace appwindows::windows

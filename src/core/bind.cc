@@ -38,10 +38,7 @@ void bind_desktops(py::module &m) {
            "Get the virtual desktop containing a window (current Space on macOS).",
            py::arg("window"))
       .def("get_desktop_ids", &Desktops::get_desktop_ids,
-           "Get virtual desktop IDs. Raises NotImplementedError on macOS.")
-      .def("move_window_to_desktop", &Desktops::move_window_to_desktop,
-           "Move a window to a virtual desktop. Raises NotImplementedError on macOS.",
-           py::arg("window"), py::arg("desktop_id"));
+           "Get virtual desktop IDs. Raises NotImplementedError on macOS.");
 }
 
 void bind_window(py::module &m) {

@@ -65,10 +65,4 @@ std::vector<std::string> DesktopsMacOS::get_desktop_ids() const {
       "Listing macOS desktop (Space) identifiers is not implemented");
 }
 
-void DesktopsMacOS::move_window_to_desktop(const core::Window&,
-                                           const std::string&) const {
-  throw core::exceptions::NotImplementedException(
-      "Moving a window to a macOS desktop (Space) is not implemented");
-}
-
 }  // namespace appwindows::macos

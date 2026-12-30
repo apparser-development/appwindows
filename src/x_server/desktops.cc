@@ -4,14 +4,11 @@
 #include <X11/Xlib.h>
 
 #include <array>
-#include <charconv>
-#include <chrono>
 #include <cstdint>
 #include <limits>
 #include <memory>
 #include <optional>
 #include <stdexcept>
-#include <thread>
 
 #include "window.h"
 #include "../core/exceptions/not_implemented.h"
@@ -132,54 +129,6 @@ std::vector<std::string> DesktopsXServer::get_desktop_ids() const {
   ids.reserve((*count)[0]);
   for (std::uint32_t i = 0; i < (*count)[0]; ++i) ids.push_back(std::to_string(i));
   return ids;
-}
-
-void DesktopsXServer::move_window_to_desktop(const core::Window& window,
-                                              const std::string& desktop_id) const {
-  std::uint32_t target = 0;
-  const auto [end, parse_error] = std::from_chars(desktop_id.data(), desktop_id.data() + desktop_id.size(), target);
-  if (parse_error != std::errc{} || end != desktop_id.data() + desktop_id.size())
-    throw std::invalid_argument("Invalid desktop ID");
-  const auto* native = dynamic_cast<const WindowXServer*>(&window);
-  if (!native) throw std::invalid_argument("Window is not an X11 window");
-  std::unique_ptr<::Display, decltype(&XCloseDisplay)> display(XOpenDisplay(nullptr), &XCloseDisplay);
-  if (!display) throw std::runtime_error("Cannot open X11 display");
-  ScopedXErrorHandler errors(display.get());
-  XWindowAttributes attrs{};
-  const Status attrs_status = XGetWindowAttributes(display.get(), native->get_native_window(), &attrs);
-  errors.sync();
-  if (!attrs_status || errors.error_code()) {
-    throw core::exceptions::WindowDoesNotValidException();
-  }
-  const Atom count_atom = XInternAtom(display.get(), "_NET_NUMBER_OF_DESKTOPS", True);
-  const auto count = read_cardinals<1>(display.get(), attrs.root, count_atom, 0, true);
-  const Atom desktop_atom = XInternAtom(display.get(), "_NET_WM_DESKTOP", True);
-  errors.sync();
-  if (errors.error_code()) throw core::exceptions::WindowDoesNotValidException();
-  if (!count || desktop_atom == None)
-    throw core::exceptions::NotImplementedException("X11 window manager does not support desktop moves");
-  if (target >= (*count)[0]) throw std::invalid_argument("Desktop ID is out of range");
-  XEvent event{};
-  event.xclient.type = ClientMessage;
-  event.xclient.window = native->get_native_window();
-  event.xclient.message_type = desktop_atom;
-  event.xclient.format = 32;
-  event.xclient.data.l[0] = target;
-  event.xclient.data.l[1] = 2;
-  const Status sent = XSendEvent(display.get(), attrs.root, False, SubstructureRedirectMask | SubstructureNotifyMask, &event);
-  errors.sync();
-  if (!sent) throw std::runtime_error("Failed to request X11 desktop move");
-  if (errors.error_code()) throw core::exceptions::WindowDoesNotValidException();
-  const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(750);
-  while (std::chrono::steady_clock::now() < deadline) {
-    const auto current = read_cardinals<1>(display.get(), native->get_native_window(),
-                                            desktop_atom, 0, true);
-    errors.sync();
-    if (errors.error_code()) throw core::exceptions::WindowDoesNotValidException();
-    if (current && (*current)[0] == target) return;
-    std::this_thread::sleep_for(std::chrono::milliseconds(20));
-  }
-  throw std::runtime_error("Window manager did not apply desktop move");
 }
 
 }  // namespace appwindows::x_server
