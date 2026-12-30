@@ -1,38 +1,58 @@
-#include "process.h"
+#include "base_process.h"
 
 #include <chrono>
 #include <stdexcept>
 #include <utility>
 
 #include "../core/exceptions/window_does_not_valid.h"
-#include "../triggers/events/closed.h"
-#include "../triggers/events/moved.h"
-#include "../triggers/events/resized.h"
+#include "events/closed.h"
+#include "events/moved.h"
+#include "events/resized.h"
 
-namespace appwindows::windows {
+namespace appwindows::triggers {
+namespace {
 
-WindowsProcess::~WindowsProcess() {
+thread_local const Process* active_process = nullptr;
+
+class ActiveProcessScope final {
+ public:
+  explicit ActiveProcessScope(const Process* process) : previous_(active_process) {
+    active_process = process;
+  }
+  ~ActiveProcessScope() { active_process = previous_; }
+
+ private:
+  const Process* previous_;
+};
+
+void reject_active_process_call(const Process* process) {
+  if (active_process == process) {
+    throw std::logic_error("cannot call process lifecycle methods from its callback thread");
+  }
+}
+
+}  // namespace
+
+Process::~Process() {
   try {
     stop();
   } catch (...) {
   }
 }
 
-void WindowsProcess::add_handlers(
-    std::shared_ptr<triggers::Handlers> handlers) {
+void Process::add_handlers(std::shared_ptr<Handlers> handlers) {
   if (!handlers) throw std::invalid_argument("handlers must not be null");
   std::lock_guard<std::mutex> lock(handlers_mutex_);
   handlers_.push_back(std::move(handlers));
 }
 
-void WindowsProcess::start(triggers::Context context) {
+void Process::start(Context context) {
+  reject_active_process_call(this);
   if (!context.window) throw std::invalid_argument("context window must not be null");
-
   const auto valid = context.window->is_valid();
-  if (!valid || !*valid) {
-    throw core::exceptions::WindowDoesNotValidException();
-  }
+  if (!valid || !*valid) throw core::exceptions::WindowDoesNotValidException();
   const auto initial_geometry = read_geometry(context);
+  if (!initial_geometry) throw std::runtime_error("Unable to read window geometry");
 
   std::unique_lock<std::mutex> lifecycle_lock(lifecycle_mutex_);
   if (blocking_start_active_) {
@@ -52,9 +72,7 @@ void WindowsProcess::start(triggers::Context context) {
   blocking_start_active_ = true;
   blocking_start_thread_ = std::this_thread::get_id();
   lifecycle_lock.unlock();
-
-  run(std::move(context), initial_geometry);
-
+  run(std::move(context), *initial_geometry);
   lifecycle_lock.lock();
   blocking_start_active_ = false;
   blocking_start_thread_ = {};
@@ -68,14 +86,13 @@ void WindowsProcess::start(triggers::Context context) {
   if (error) std::rethrow_exception(error);
 }
 
-void WindowsProcess::start_hidden(triggers::Context context) {
+void Process::start_hidden(Context context) {
+  reject_active_process_call(this);
   if (!context.window) throw std::invalid_argument("context window must not be null");
-
   const auto valid = context.window->is_valid();
-  if (!valid || !*valid) {
-    throw core::exceptions::WindowDoesNotValidException();
-  }
+  if (!valid || !*valid) throw core::exceptions::WindowDoesNotValidException();
   const auto initial_geometry = read_geometry(context);
+  if (!initial_geometry) throw std::runtime_error("Unable to read window geometry");
 
   std::unique_lock<std::mutex> lifecycle_lock(lifecycle_mutex_);
   if (blocking_start_active_) {
@@ -93,8 +110,7 @@ void WindowsProcess::start_hidden(triggers::Context context) {
     worker_error_ = nullptr;
   }
   try {
-    worker_ = std::thread(&WindowsProcess::run, this, std::move(context),
-                          initial_geometry);
+    worker_ = std::thread(&Process::run, this, std::move(context), *initial_geometry);
   } catch (...) {
     std::lock_guard<std::mutex> lock(state_mutex_);
     stop_requested_ = true;
@@ -102,7 +118,8 @@ void WindowsProcess::start_hidden(triggers::Context context) {
   }
 }
 
-void WindowsProcess::stop() {
+void Process::stop() {
+  reject_active_process_call(this);
   std::unique_lock<std::mutex> lifecycle_lock(lifecycle_mutex_);
   if (blocking_start_active_) {
     if (blocking_start_thread_ == std::this_thread::get_id()) {
@@ -129,7 +146,7 @@ void WindowsProcess::stop() {
   if (error) std::rethrow_exception(error);
 }
 
-void WindowsProcess::stop_locked() {
+void Process::stop_locked() {
   {
     std::lock_guard<std::mutex> lock(state_mutex_);
     stop_requested_ = true;
@@ -143,12 +160,9 @@ void WindowsProcess::stop_locked() {
   }
 }
 
-WindowsProcess::Geometry WindowsProcess::read_geometry(
-    const triggers::Context& context) {
+std::optional<Process::Geometry> Process::read_geometry(const Context& context) {
   const auto points = context.window->get_points();
-  if (!points) {
-    throw std::runtime_error("Unable to read window geometry");
-  }
+  if (!points) return std::nullopt;
   const auto origin = points->get_left_top();
   const auto opposite = points->get_right_bottom();
   return Geometry{origin.get_x(), origin.get_y(),
@@ -156,16 +170,14 @@ WindowsProcess::Geometry WindowsProcess::read_geometry(
                   opposite.get_y() - origin.get_y()};
 }
 
-bool WindowsProcess::wait_for_stop() {
+bool Process::wait_for_stop() {
   std::unique_lock<std::mutex> lock(state_mutex_);
   return state_changed_.wait_for(lock, std::chrono::milliseconds(50),
                                  [this] { return stop_requested_; });
 }
 
-void WindowsProcess::dispatch(
-    const triggers::Context& context,
-    std::shared_ptr<const triggers::Event> event) {
-  std::vector<std::shared_ptr<triggers::Handlers>> snapshot;
+void Process::dispatch(const Context& context, std::shared_ptr<const Event> event) {
+  std::vector<std::shared_ptr<Handlers>> snapshot;
   {
     std::lock_guard<std::mutex> lock(handlers_mutex_);
     snapshot = handlers_;
@@ -176,30 +188,34 @@ void WindowsProcess::dispatch(
   }
 }
 
-void WindowsProcess::run(triggers::Context context, Geometry previous) noexcept {
+void Process::run(Context context, Geometry previous) noexcept {
+  const ActiveProcessScope active_scope(this);
   try {
     while (!wait_for_stop()) {
-      const auto valid = context.window->is_valid();
-      if (!valid || !*valid) {
-        dispatch(context, std::make_shared<triggers::EventClosed>());
+      std::optional<Geometry> current;
+      bool valid_window = false;
+      try {
+        const auto valid = context.window->is_valid();
+        valid_window = valid && *valid;
+        if (valid_window) current = read_geometry(context);
+      } catch (const core::exceptions::WindowDoesNotValidException&) {
+        valid_window = false;
+      }
+      if (!valid_window) {
+        dispatch(context, std::make_shared<EventClosed>());
         return;
       }
 
-      const auto current = read_geometry(context);
-      if (current.x != previous.x || current.y != previous.y) {
-        dispatch(context, std::make_shared<triggers::EventMoved>());
+      // Some backends can temporarily fail to read a still-live window.
+      // Keep the last good snapshot and retry on the next polling interval.
+      if (!current) continue;
+      if (current->x != previous.x || current->y != previous.y) {
+        dispatch(context, std::make_shared<EventMoved>());
       }
-      if (current.width != previous.width || current.height != previous.height) {
-        dispatch(context, std::make_shared<triggers::EventResized>());
+      if (current->width != previous.width || current->height != previous.height) {
+        dispatch(context, std::make_shared<EventResized>());
       }
-      previous = current;
-    }
-  } catch (const core::exceptions::WindowDoesNotValidException&) {
-    try {
-      dispatch(context, std::make_shared<triggers::EventClosed>());
-    } catch (...) {
-      std::lock_guard<std::mutex> lock(state_mutex_);
-      worker_error_ = std::current_exception();
+      previous = *current;
     }
   } catch (...) {
     std::lock_guard<std::mutex> lock(state_mutex_);
@@ -207,4 +223,4 @@ void WindowsProcess::run(triggers::Context context, Geometry previous) noexcept 
   }
 }
 
-}  // namespace appwindows::windows
+}  // namespace appwindows::triggers

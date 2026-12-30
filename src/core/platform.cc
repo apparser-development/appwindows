@@ -8,13 +8,7 @@
 #include "../macos/desktops.h"
 #endif
 
-#ifdef WINDOWS_USED
-#include "../windows/process.h"
-#elif X_SERVER_USED
-#include "../x_server/process.h"
-#elif MACOS_USED
-#include "../macos/process.h"
-#endif
+#include "../triggers/base_process.h"
 
 #ifdef WINDOWS_USED
 #include "../windows/finder.h"
@@ -52,15 +46,7 @@ std::shared_ptr<core::Finder> get_finder() {
 }
 
 std::shared_ptr<triggers::Process> get_process() {
-#ifdef WINDOWS_USED
-  return std::make_shared<windows::WindowsProcess>();
-#elif X_SERVER_USED
-  return std::make_shared<x_server::XServerProcess>();
-#elif MACOS_USED
-  return std::make_shared<macos::MacOSProcess>();
-#else
-#error "Unsupported platform"
-#endif
+  return std::make_shared<triggers::Process>();
 }
 
 std::shared_ptr<core::App> create_app(std::string path) {
