@@ -36,4 +36,20 @@ class EventRestored(Event):
     """Marker for a window restored event."""
     def __init__(self) -> None: ...
 
+class EventAppStarted(Event):
+    """Marker emitted when a monitored app starts after monitoring begins."""
+    def __init__(self) -> None: ...
+
+class EventAppExited(Event):
+    """Marker emitted when the monitored launch's main process exits."""
+    def __init__(self) -> None: ...
+
+class EventAppWindowAppeared(Event):
+    """Marker emitted when a window belonging to a monitored app appears."""
+    def __init__(self) -> None: ...
+
+class EventAppWindowDisappeared(Event):
+    """Marker for a still valid window that leaves the observed app window set."""
+    def __init__(self) -> None: ...
+
 __all__: list[str]

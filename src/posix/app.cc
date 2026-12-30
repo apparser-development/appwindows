@@ -122,6 +122,7 @@ class PosixApp final : public core::App {
         }
       });
       watcher.detach();
+      ++state_->generation;
     } catch (...) {
       kill(child, SIGKILL);
       lock.unlock();
@@ -175,12 +176,18 @@ class PosixApp final : public core::App {
     return result;
   }
 
+  core::App::LaunchState get_launch_state() const override {
+    std::lock_guard<std::mutex> lock(state_->mutex);
+    return {state_->generation, state_->pid > 0 && !state_->finished};
+  }
+
  private:
   struct State {
     std::mutex mutex;
     std::condition_variable changed;
     pid_t pid = -1;
     bool finished = true;
+    std::uint64_t generation = 0;
   };
   std::string path_;
   mutable std::mutex lifecycle_mutex_;

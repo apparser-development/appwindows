@@ -10,6 +10,10 @@ from ...appwindows.triggers.events import (
     EventResized,
     EventRestored,
     EventTitleChanged,
+    EventAppStarted,
+    EventAppExited,
+    EventAppWindowAppeared,
+    EventAppWindowDisappeared,
 )
 
 __all__ = [
@@ -22,4 +26,8 @@ __all__ = [
     "EventResized",
     "EventRestored",
     "EventTitleChanged",
+    "EventAppStarted",
+    "EventAppExited",
+    "EventAppWindowAppeared",
+    "EventAppWindowDisappeared",
 ]

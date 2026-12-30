@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 import inspect
-from typing import Any, Callable, Dict, List, get_type_hints
+from typing import Any, Callable, Dict, List, Union, get_type_hints
 
-from ..appwindows import Desktops, Finder, Window
+from ..appwindows import App, Desktops, Finder, Window
 from ..appwindows.triggers import (
     _Handlers,
     _get_process,
@@ -18,6 +18,10 @@ from .events import EventMoved as _EventMoved
 from .events import EventResized as _EventResized
 from .events import EventRestored as _EventRestored
 from .events import EventTitleChanged as _EventTitleChanged
+from .events import EventAppExited as _EventAppExited
+from .events import EventAppStarted as _EventAppStarted
+from .events import EventAppWindowAppeared as _EventAppWindowAppeared
+from .events import EventAppWindowDisappeared as _EventAppWindowDisappeared
 
 _EVENT_TYPES = (
     _EventMoved,
@@ -28,8 +32,17 @@ _EVENT_TYPES = (
     _EventFocusLost,
     _EventMinimized,
     _EventRestored,
+    _EventAppStarted,
+    _EventAppExited,
+    _EventAppWindowAppeared,
+    _EventAppWindowDisappeared,
+)
+_APP_EVENT_TYPES = (
+    _EventAppStarted,
+    _EventAppExited,
 )
 _DEPENDENCIES = {
+    App: "app",
     Window: "window",
     Desktops: "desktops",
     Finder: "finder",
@@ -65,9 +78,14 @@ class Handlers:
                     raise TypeError("variadic handler parameters are not supported")
 
                 annotation = annotations.get(parameter.name, parameter.annotation)
-                if annotation not in _DEPENDENCIES:
+                if event_type in _APP_EVENT_TYPES:
+                    allowed_dependencies = (App, Desktops, Finder)
+                else:
+                    allowed_dependencies = (App, Window, Desktops, Finder)
+                if annotation not in allowed_dependencies:
                     raise TypeError(
-                        "each handler parameter must be annotated as Window, Desktops, or Finder"
+                        "each handler parameter must be annotated as App, Desktops, "
+                        "Finder, or Window where available for the event"
                     )
                 dependencies.append((parameter, _DEPENDENCIES[annotation]))
 
@@ -101,12 +119,21 @@ class Process:
             raise TypeError("handlers must be an appwindows.triggers.Handlers")
         self._native.add_handlers(handlers._native)
 
-    def start(self, window: Window) -> None:
-        """Block while observing window events, until the window closes or stop() is called."""
+    def start(self, window: Union[Window, App]) -> None:
+        """Block while observing a window or app until it closes/exits or stop() is called.
+
+        App events are emitted only when started with an App. The app launch state
+        at startup is the baseline, so an already-running app does not emit a
+        synthetic started event.
+        """
         self._native.start(window)
 
-    def start_hidden(self, window: Window) -> None:
-        """Start observing window events in a background thread."""
+    def start_hidden(self, window: Union[Window, App]) -> None:
+        """Start observing a window or app in a background thread.
+
+        App events are emitted only in App mode; the app's initial launch state
+        is used as the baseline.
+        """
         self._native.start_hidden(window)
 
     def stop(self) -> None:

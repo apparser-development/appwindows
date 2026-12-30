@@ -25,6 +25,8 @@ class Process {
   void add_handlers(std::shared_ptr<Handlers> handlers);
   void start(Context context);
   void start_hidden(Context context);
+  void start_app(Context context);
+  void start_app_hidden(Context context);
   void stop();
 
  private:
@@ -38,6 +40,7 @@ class Process {
   static std::optional<Geometry> read_geometry(const Context& context);
   static Snapshot read_snapshot(const Context& context) noexcept;
   void run(Context context, Geometry previous, Snapshot snapshot) noexcept;
+  void run_app(Context context, core::App::LaunchState baseline) noexcept;
   void dispatch(const Context& context, std::shared_ptr<const Event> event);
   bool wait_for_stop();
   void stop_locked();

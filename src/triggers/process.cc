@@ -1,6 +1,7 @@
 #include "base_process.h"
 
 #include <chrono>
+#include <algorithm>
 #include <stdexcept>
 #include <utility>
 
@@ -13,6 +14,10 @@
 #include "events/resized.h"
 #include "events/restored.h"
 #include "events/title_changed.h"
+#include "events/app_started.h"
+#include "events/app_exited.h"
+#include "events/app_window_appeared.h"
+#include "events/app_window_disappeared.h"
 
 namespace appwindows::triggers {
 namespace {
@@ -34,6 +39,15 @@ void reject_active_process_call(const Process* process) {
   if (active_process == process) {
     throw std::logic_error("cannot call process lifecycle methods from its callback thread");
   }
+}
+
+std::optional<bool> safely_is_valid(const std::shared_ptr<core::Window>& window) noexcept {
+  try {
+    const auto valid = window->is_valid();
+    if (!valid) return std::nullopt;
+    return *valid;
+  }
+  catch (...) { return std::nullopt; }
 }
 
 }  // namespace
@@ -124,6 +138,42 @@ void Process::start_hidden(Context context) {
     stop_requested_ = true;
     throw;
   }
+}
+
+void Process::start_app(Context context) {
+  reject_active_process_call(this);
+  if (!context.app) throw std::invalid_argument("context app must not be null");
+  std::unique_lock<std::mutex> lifecycle_lock(lifecycle_mutex_);
+  if (blocking_start_active_) throw std::logic_error("Process already has a blocking start in progress");
+  lifecycle_changed_.wait(lifecycle_lock, [this] { return blocking_stop_waiters_ == 0; });
+  if (blocking_start_active_) throw std::logic_error("Process already has a blocking start in progress");
+  stop_locked();
+  const auto baseline = context.app->get_launch_state();
+  { std::lock_guard<std::mutex> lock(state_mutex_); stop_requested_ = false; worker_error_ = nullptr; }
+  blocking_start_active_ = true;
+  blocking_start_thread_ = std::this_thread::get_id();
+  lifecycle_lock.unlock();
+  run_app(std::move(context), baseline);
+  lifecycle_lock.lock();
+  blocking_start_active_ = false; blocking_start_thread_ = {}; lifecycle_changed_.notify_all();
+  std::exception_ptr error;
+  { std::lock_guard<std::mutex> lock(state_mutex_); error = std::exchange(worker_error_, nullptr); }
+  lifecycle_lock.unlock();
+  if (error) std::rethrow_exception(error);
+}
+
+void Process::start_app_hidden(Context context) {
+  reject_active_process_call(this);
+  if (!context.app) throw std::invalid_argument("context app must not be null");
+  std::unique_lock<std::mutex> lifecycle_lock(lifecycle_mutex_);
+  if (blocking_start_active_) throw std::logic_error("Process already has a blocking start in progress");
+  lifecycle_changed_.wait(lifecycle_lock, [this] { return blocking_stop_waiters_ == 0; });
+  if (blocking_start_active_) throw std::logic_error("Process already has a blocking start in progress");
+  stop_locked();
+  const auto baseline = context.app->get_launch_state();
+  { std::lock_guard<std::mutex> lock(state_mutex_); stop_requested_ = false; worker_error_ = nullptr; }
+  try { worker_ = std::thread(&Process::run_app, this, std::move(context), baseline); }
+  catch (...) { std::lock_guard<std::mutex> lock(state_mutex_); stop_requested_ = true; throw; }
 }
 
 void Process::stop() {
@@ -274,6 +324,111 @@ void Process::run(Context context, Geometry previous, Snapshot snapshot) noexcep
         }
         previous = *current;
       }
+    }
+  } catch (...) {
+    std::lock_guard<std::mutex> lock(state_mutex_);
+    worker_error_ = std::current_exception();
+  }
+}
+
+void Process::run_app(Context context, core::App::LaunchState baseline) noexcept {
+  const ActiveProcessScope active_scope(this);
+  try {
+    auto state = context.app->get_launch_state();
+    bool started = baseline.running;
+    std::uint64_t launched_generation = baseline.generation;
+    bool first_enumeration = true;
+    struct Tracked { std::shared_ptr<core::Window> window; std::optional<Geometry> geometry; Snapshot snapshot; };
+    std::vector<Tracked> tracked;
+    while (!wait_for_stop()) {
+      state = context.app->get_launch_state();
+      if (!started && (state.generation != baseline.generation)) {
+        started = true;
+        launched_generation = state.generation;
+        dispatch(context, std::make_shared<EventAppStarted>());
+        if (!state.running) {
+          dispatch(context, std::make_shared<EventAppExited>());
+          return;
+        }
+      }
+      if (!started) continue;
+      // The observer is tied to one native launch generation. It ends on exit
+      // or replacement; callers can attach a fresh observer to a later run.
+      if (!state.running || state.generation != launched_generation) {
+        for (const auto& old : tracked) {
+          Context wc = context; wc.window = old.window;
+          const auto valid = safely_is_valid(old.window);
+          if (!valid || !*valid) dispatch(wc, std::make_shared<EventClosed>());
+          else dispatch(wc, std::make_shared<EventAppWindowDisappeared>());
+        }
+        dispatch(context, std::make_shared<EventAppExited>());
+        return;
+      }
+      auto windows = context.app->get_windows();
+      state = context.app->get_launch_state();
+      if (!state.running || state.generation != launched_generation) continue;
+      std::vector<Tracked> next;
+      next.reserve(windows.size());
+      for (auto& window : windows) {
+        auto found = std::find_if(tracked.begin(), tracked.end(), [&](const Tracked& item) {
+          return item.window->is_same_window(*window);
+        });
+        Context window_context = context; window_context.window = window;
+        if (found == tracked.end()) {
+          const auto valid = safely_is_valid(window);
+          if (valid && *valid) {
+            std::optional<Geometry> geometry;
+            try { geometry = read_geometry(window_context); }
+            catch (const core::exceptions::WindowDoesNotValidException&) { continue; }
+            if (!first_enumeration || !baseline.running)
+              dispatch(window_context, std::make_shared<EventAppWindowAppeared>());
+            next.push_back({window, geometry, read_snapshot(window_context)});
+          }
+          continue;
+        }
+        const auto valid = safely_is_valid(window);
+        if (!valid || !*valid) {
+          dispatch(window_context, std::make_shared<EventClosed>());
+          continue;
+        }
+        auto snapshot = read_snapshot(window_context);
+        if (!snapshot.title) snapshot.title = found->snapshot.title;
+        if (!snapshot.focused) snapshot.focused = found->snapshot.focused;
+        if (!snapshot.minimized) snapshot.minimized = found->snapshot.minimized;
+        if (snapshot.title && found->snapshot.title && *snapshot.title != *found->snapshot.title)
+          dispatch(window_context, std::make_shared<EventTitleChanged>());
+        if (snapshot.focused && found->snapshot.focused && *snapshot.focused != *found->snapshot.focused) {
+          if (*snapshot.focused) dispatch(window_context, std::make_shared<EventFocusGained>());
+          else dispatch(window_context, std::make_shared<EventFocusLost>());
+        }
+        if (snapshot.minimized && found->snapshot.minimized && *snapshot.minimized != *found->snapshot.minimized) {
+          if (*snapshot.minimized) dispatch(window_context, std::make_shared<EventMinimized>());
+          else dispatch(window_context, std::make_shared<EventRestored>());
+        }
+        std::optional<Geometry> geometry;
+        try { geometry = read_geometry(window_context); }
+        catch (const core::exceptions::WindowDoesNotValidException&) {
+          dispatch(window_context, std::make_shared<EventClosed>());
+          continue;
+        }
+        if (geometry) {
+          if (found->geometry && (geometry->x != found->geometry->x || geometry->y != found->geometry->y)) dispatch(window_context, std::make_shared<EventMoved>());
+          if (found->geometry && (geometry->width != found->geometry->width || geometry->height != found->geometry->height)) dispatch(window_context, std::make_shared<EventResized>());
+          next.push_back({window, geometry, snapshot});
+        } else next.push_back({window, found->geometry, snapshot});
+      }
+      for (const auto& old : tracked) {
+        // App membership is sampled; a still-valid native window leaving the
+        // process tree is reported as disappeared immediately, without debounce.
+        if (std::none_of(windows.begin(), windows.end(), [&](const auto& window) { return old.window->is_same_window(*window); })) {
+          Context window_context = context; window_context.window = old.window;
+          const auto valid = safely_is_valid(old.window);
+          if (!valid || !*valid) dispatch(window_context, std::make_shared<EventClosed>());
+          else dispatch(window_context, std::make_shared<EventAppWindowDisappeared>());
+        }
+      }
+      tracked = std::move(next);
+      first_enumeration = false;
     }
   } catch (...) {
     std::lock_guard<std::mutex> lock(state_mutex_);

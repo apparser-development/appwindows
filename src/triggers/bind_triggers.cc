@@ -20,6 +20,10 @@
 #include "events/resized.h"
 #include "events/restored.h"
 #include "events/title_changed.h"
+#include "events/app_started.h"
+#include "events/app_exited.h"
+#include "events/app_window_appeared.h"
+#include "events/app_window_disappeared.h"
 #include "handlers.h"
 #include "base_process.h"
 
@@ -53,7 +57,11 @@ std::type_index event_type_from_python(const py::handle& event_type) {
   if (event_type.is(py::type::of<EventRestored>())) {
     return std::type_index(typeid(EventRestored));
   }
-  throw py::type_error("event_type must be a supported window event class");
+  if (event_type.is(py::type::of<EventAppStarted>())) return std::type_index(typeid(EventAppStarted));
+  if (event_type.is(py::type::of<EventAppExited>())) return std::type_index(typeid(EventAppExited));
+  if (event_type.is(py::type::of<EventAppWindowAppeared>())) return std::type_index(typeid(EventAppWindowAppeared));
+  if (event_type.is(py::type::of<EventAppWindowDisappeared>())) return std::type_index(typeid(EventAppWindowDisappeared));
+  throw py::type_error("event_type must be a supported event class");
 }
 
 }  // namespace
@@ -82,10 +90,16 @@ void bind_triggers(py::module_& module) {
   py::class_<EventRestored, Event, std::shared_ptr<EventRestored>>(
       events, "EventRestored").def(py::init<>());
 
+  py::class_<EventAppStarted, Event, std::shared_ptr<EventAppStarted>>(events, "EventAppStarted").def(py::init<>());
+  py::class_<EventAppExited, Event, std::shared_ptr<EventAppExited>>(events, "EventAppExited").def(py::init<>());
+  py::class_<EventAppWindowAppeared, Event, std::shared_ptr<EventAppWindowAppeared>>(events, "EventAppWindowAppeared").def(py::init<>());
+  py::class_<EventAppWindowDisappeared, Event, std::shared_ptr<EventAppWindowDisappeared>>(events, "EventAppWindowDisappeared").def(py::init<>());
+
   py::class_<Context>(module, "_EventContext")
       .def_readonly("window", &Context::window)
       .def_readonly("desktops", &Context::desktops)
-      .def_readonly("finder", &Context::finder);
+      .def_readonly("finder", &Context::finder)
+      .def_readonly("app", &Context::app);
 
   py::class_<Handlers, std::shared_ptr<Handlers>>(module, "_Handlers")
       .def(py::init<>())
@@ -112,24 +126,40 @@ void bind_triggers(py::module_& module) {
       .def("add_handlers", &Process::add_handlers, py::arg("handlers"))
       .def(
           "start",
-          [](Process& self, std::shared_ptr<core::Window> window) {
-            if (!window) {
-              throw py::value_error("window must not be None");
-            }
-            self.start(Context{std::move(window), appwindows::get_desktops(),
-                               appwindows::get_finder()});
+          [](Process& self, py::object target) {
+            if (py::isinstance<core::App>(target)) {
+              auto app = target.cast<std::shared_ptr<core::App>>();
+              if (!app) throw py::type_error("start expects a valid Window or App");
+              Context context{nullptr, appwindows::get_desktops(), appwindows::get_finder(), std::move(app)};
+              py::gil_scoped_release release;
+              self.start_app(std::move(context));
+            } else if (py::isinstance<core::Window>(target)) {
+              auto window = target.cast<std::shared_ptr<core::Window>>();
+              if (!window) throw py::type_error("start expects a valid Window or App");
+              Context context{std::move(window), appwindows::get_desktops(), appwindows::get_finder()};
+              py::gil_scoped_release release;
+              self.start(std::move(context));
+            } else throw py::type_error("start expects a Window or App");
           },
-          py::arg("window"), py::call_guard<py::gil_scoped_release>())
+          py::arg("window"))
       .def(
           "start_hidden",
-          [](Process& self, std::shared_ptr<core::Window> window) {
-            if (!window) {
-              throw py::value_error("window must not be None");
-            }
-            self.start_hidden(Context{std::move(window), appwindows::get_desktops(),
-                                      appwindows::get_finder()});
+          [](Process& self, py::object target) {
+            if (py::isinstance<core::App>(target)) {
+              auto app = target.cast<std::shared_ptr<core::App>>();
+              if (!app) throw py::type_error("start_hidden expects a valid Window or App");
+              Context context{nullptr, appwindows::get_desktops(), appwindows::get_finder(), std::move(app)};
+              py::gil_scoped_release release;
+              self.start_app_hidden(std::move(context));
+            } else if (py::isinstance<core::Window>(target)) {
+              auto window = target.cast<std::shared_ptr<core::Window>>();
+              if (!window) throw py::type_error("start_hidden expects a valid Window or App");
+              Context context{std::move(window), appwindows::get_desktops(), appwindows::get_finder()};
+              py::gil_scoped_release release;
+              self.start_hidden(std::move(context));
+            } else throw py::type_error("start_hidden expects a Window or App");
           },
-          py::arg("window"), py::call_guard<py::gil_scoped_release>())
+          py::arg("window"))
       .def("stop", &Process::stop,
            py::call_guard<py::gil_scoped_release>());
 

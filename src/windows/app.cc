@@ -92,6 +92,7 @@ class WindowsApp final : public core::App {
     CloseHandle(info.hThread);
     process_ = info.hProcess;
     process_id_ = info.dwProcessId;
+    ++generation_;
   }
 
   void stop() override {
@@ -129,11 +130,17 @@ class WindowsApp final : public core::App {
     return result;
   }
 
+  core::App::LaunchState get_launch_state() const override {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return {generation_, process_ && WaitForSingleObject(process_, 0) == WAIT_TIMEOUT};
+  }
+
  private:
   std::string path_;
   mutable std::mutex mutex_;
   HANDLE process_ = nullptr;
   DWORD process_id_ = 0;
+  std::uint64_t generation_ = 0;
 };
 
 std::shared_ptr<core::App> create_app(std::string path) {

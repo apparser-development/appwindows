@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "handlers.h"
+#include "../core/app.h"
 
 namespace appwindows::triggers {
 namespace detail {
@@ -38,6 +39,9 @@ inline constexpr bool is_desktops_ref_v =
 template <class T>
 inline constexpr bool is_finder_ref_v =
     std::is_same_v<T, core::Finder&> || std::is_same_v<T, const core::Finder&>;
+template <class T>
+inline constexpr bool is_app_ref_v =
+    std::is_same_v<T, core::App&> || std::is_same_v<T, const core::App&>;
 
 template <class T>
 decltype(auto) dependency(const Context& context) {
@@ -50,6 +54,9 @@ decltype(auto) dependency(const Context& context) {
   } else if constexpr (is_finder_ref_v<T>) {
     if (!context.finder) throw std::invalid_argument("Context.finder is null");
     return static_cast<T>(*context.finder);
+  } else if constexpr (is_app_ref_v<T>) {
+    if (!context.app) throw std::invalid_argument("Context.app is null");
+    return static_cast<T>(*context.app);
   } else {
     static_assert(is_window_ref_v<T> || is_desktops_ref_v<T> || is_finder_ref_v<T>,
                   "handler arguments must be EventType const& and core dependency references");
@@ -72,7 +79,8 @@ constexpr bool valid_arguments(std::index_sequence<I...>) {
   return std::is_same_v<std::tuple_element_t<0, Tuple>, const EventType&> &&
          ((is_window_ref_v<std::tuple_element_t<I + 1, Tuple>> ||
            is_desktops_ref_v<std::tuple_element_t<I + 1, Tuple>> ||
-           is_finder_ref_v<std::tuple_element_t<I + 1, Tuple>>) && ...);
+           is_finder_ref_v<std::tuple_element_t<I + 1, Tuple>> ||
+           is_app_ref_v<std::tuple_element_t<I + 1, Tuple>>) && ...);
 }
 
 }  // namespace detail
