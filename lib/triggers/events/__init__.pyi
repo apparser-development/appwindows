@@ -12,4 +12,19 @@ class EventResized(Event):
 class EventClosed(Event):
     def __init__(self) -> None: ...
 
+class EventTitleChanged(Event):
+    def __init__(self) -> None: ...
+
+class EventFocusGained(Event):
+    def __init__(self) -> None: ...
+
+class EventFocusLost(Event):
+    def __init__(self) -> None: ...
+
+class EventMinimized(Event):
+    def __init__(self) -> None: ...
+
+class EventRestored(Event):
+    def __init__(self) -> None: ...
+
 __all__: list[str]

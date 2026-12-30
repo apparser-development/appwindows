@@ -5,6 +5,7 @@
 #include <exception>
 #include <mutex>
 #include <optional>
+#include <string>
 #include <thread>
 #include <vector>
 
@@ -28,9 +29,15 @@ class Process {
 
  private:
   struct Geometry { int x; int y; int width; int height; };
+  struct Snapshot {
+    std::optional<std::string> title;
+    std::optional<bool> focused;
+    std::optional<bool> minimized;
+  };
 
   static std::optional<Geometry> read_geometry(const Context& context);
-  void run(Context context, Geometry previous) noexcept;
+  static Snapshot read_snapshot(const Context& context) noexcept;
+  void run(Context context, Geometry previous, Snapshot snapshot) noexcept;
   void dispatch(const Context& context, std::shared_ptr<const Event> event);
   bool wait_for_stop();
   void stop_locked();

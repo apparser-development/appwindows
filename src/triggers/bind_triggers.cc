@@ -13,8 +13,13 @@
 #include "context.h"
 #include "events/closed.h"
 #include "events/event.h"
+#include "events/focus_gained.h"
+#include "events/focus_lost.h"
+#include "events/minimized.h"
 #include "events/moved.h"
 #include "events/resized.h"
+#include "events/restored.h"
+#include "events/title_changed.h"
 #include "handlers.h"
 #include "base_process.h"
 
@@ -33,7 +38,22 @@ std::type_index event_type_from_python(const py::handle& event_type) {
   if (event_type.is(py::type::of<EventClosed>())) {
     return std::type_index(typeid(EventClosed));
   }
-  throw py::type_error("event_type must be EventMoved, EventResized, or EventClosed");
+  if (event_type.is(py::type::of<EventTitleChanged>())) {
+    return std::type_index(typeid(EventTitleChanged));
+  }
+  if (event_type.is(py::type::of<EventFocusGained>())) {
+    return std::type_index(typeid(EventFocusGained));
+  }
+  if (event_type.is(py::type::of<EventFocusLost>())) {
+    return std::type_index(typeid(EventFocusLost));
+  }
+  if (event_type.is(py::type::of<EventMinimized>())) {
+    return std::type_index(typeid(EventMinimized));
+  }
+  if (event_type.is(py::type::of<EventRestored>())) {
+    return std::type_index(typeid(EventRestored));
+  }
+  throw py::type_error("event_type must be a supported window event class");
 }
 
 }  // namespace
@@ -51,6 +71,16 @@ void bind_triggers(py::module_& module) {
   py::class_<EventClosed, Event, std::shared_ptr<EventClosed>>(events,
                                                                "EventClosed")
       .def(py::init<>());
+  py::class_<EventTitleChanged, Event, std::shared_ptr<EventTitleChanged>>(
+      events, "EventTitleChanged").def(py::init<>());
+  py::class_<EventFocusGained, Event, std::shared_ptr<EventFocusGained>>(
+      events, "EventFocusGained").def(py::init<>());
+  py::class_<EventFocusLost, Event, std::shared_ptr<EventFocusLost>>(
+      events, "EventFocusLost").def(py::init<>());
+  py::class_<EventMinimized, Event, std::shared_ptr<EventMinimized>>(
+      events, "EventMinimized").def(py::init<>());
+  py::class_<EventRestored, Event, std::shared_ptr<EventRestored>>(
+      events, "EventRestored").def(py::init<>());
 
   py::class_<Context>(module, "_EventContext")
       .def_readonly("window", &Context::window)

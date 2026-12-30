@@ -6,8 +6,13 @@
 
 #include "../core/exceptions/window_does_not_valid.h"
 #include "events/closed.h"
+#include "events/focus_gained.h"
+#include "events/focus_lost.h"
+#include "events/minimized.h"
 #include "events/moved.h"
 #include "events/resized.h"
+#include "events/restored.h"
+#include "events/title_changed.h"
 
 namespace appwindows::triggers {
 namespace {
@@ -53,6 +58,7 @@ void Process::start(Context context) {
   if (!valid || !*valid) throw core::exceptions::WindowDoesNotValidException();
   const auto initial_geometry = read_geometry(context);
   if (!initial_geometry) throw std::runtime_error("Unable to read window geometry");
+  const auto initial_snapshot = read_snapshot(context);
 
   std::unique_lock<std::mutex> lifecycle_lock(lifecycle_mutex_);
   if (blocking_start_active_) {
@@ -72,7 +78,7 @@ void Process::start(Context context) {
   blocking_start_active_ = true;
   blocking_start_thread_ = std::this_thread::get_id();
   lifecycle_lock.unlock();
-  run(std::move(context), *initial_geometry);
+  run(std::move(context), *initial_geometry, initial_snapshot);
   lifecycle_lock.lock();
   blocking_start_active_ = false;
   blocking_start_thread_ = {};
@@ -93,6 +99,7 @@ void Process::start_hidden(Context context) {
   if (!valid || !*valid) throw core::exceptions::WindowDoesNotValidException();
   const auto initial_geometry = read_geometry(context);
   if (!initial_geometry) throw std::runtime_error("Unable to read window geometry");
+  const auto initial_snapshot = read_snapshot(context);
 
   std::unique_lock<std::mutex> lifecycle_lock(lifecycle_mutex_);
   if (blocking_start_active_) {
@@ -110,7 +117,8 @@ void Process::start_hidden(Context context) {
     worker_error_ = nullptr;
   }
   try {
-    worker_ = std::thread(&Process::run, this, std::move(context), *initial_geometry);
+    worker_ = std::thread(&Process::run, this, std::move(context), *initial_geometry,
+                          initial_snapshot);
   } catch (...) {
     std::lock_guard<std::mutex> lock(state_mutex_);
     stop_requested_ = true;
@@ -176,6 +184,25 @@ bool Process::wait_for_stop() {
                                  [this] { return stop_requested_; });
 }
 
+Process::Snapshot Process::read_snapshot(const Context& context) noexcept {
+  Snapshot snapshot;
+  try {
+    if (const auto title = context.window->get_title()) snapshot.title = *title;
+  } catch (...) {
+  }
+  try {
+    // is_active treats a missing active window as unfocused, so a change from
+    // focused to no reported focus becomes EventFocusLost.
+    snapshot.focused = context.window->is_active();
+  } catch (...) {
+  }
+  try {
+    snapshot.minimized = context.window->is_minimized();
+  } catch (...) {
+  }
+  return snapshot;
+}
+
 void Process::dispatch(const Context& context, std::shared_ptr<const Event> event) {
   std::vector<std::shared_ptr<Handlers>> snapshot;
   {
@@ -188,7 +215,7 @@ void Process::dispatch(const Context& context, std::shared_ptr<const Event> even
   }
 }
 
-void Process::run(Context context, Geometry previous) noexcept {
+void Process::run(Context context, Geometry previous, Snapshot snapshot) noexcept {
   const ActiveProcessScope active_scope(this);
   try {
     while (!wait_for_stop()) {
@@ -206,16 +233,47 @@ void Process::run(Context context, Geometry previous) noexcept {
         return;
       }
 
+      // These states are sampled independently: geometry can be unavailable
+      // while a window is minimized, and must not suppress other events.
+      const auto current_snapshot = read_snapshot(context);
+      if (current_snapshot.title) {
+        if (snapshot.title && *snapshot.title != *current_snapshot.title) {
+          dispatch(context, std::make_shared<EventTitleChanged>());
+        }
+        snapshot.title = current_snapshot.title;
+      }
+      if (current_snapshot.focused) {
+        if (snapshot.focused && *snapshot.focused != *current_snapshot.focused) {
+          if (*current_snapshot.focused) {
+            dispatch(context, std::make_shared<EventFocusGained>());
+          } else {
+            dispatch(context, std::make_shared<EventFocusLost>());
+          }
+        }
+        snapshot.focused = current_snapshot.focused;
+      }
+      if (current_snapshot.minimized) {
+        if (snapshot.minimized && *snapshot.minimized != *current_snapshot.minimized) {
+          if (*current_snapshot.minimized) {
+            dispatch(context, std::make_shared<EventMinimized>());
+          } else {
+            dispatch(context, std::make_shared<EventRestored>());
+          }
+        }
+        snapshot.minimized = current_snapshot.minimized;
+      }
+
       // Some backends can temporarily fail to read a still-live window.
       // Keep the last good snapshot and retry on the next polling interval.
-      if (!current) continue;
-      if (current->x != previous.x || current->y != previous.y) {
-        dispatch(context, std::make_shared<EventMoved>());
+      if (current) {
+        if (current->x != previous.x || current->y != previous.y) {
+          dispatch(context, std::make_shared<EventMoved>());
+        }
+        if (current->width != previous.width || current->height != previous.height) {
+          dispatch(context, std::make_shared<EventResized>());
+        }
+        previous = *current;
       }
-      if (current->width != previous.width || current->height != previous.height) {
-        dispatch(context, std::make_shared<EventResized>());
-      }
-      previous = *current;
     }
   } catch (...) {
     std::lock_guard<std::mutex> lock(state_mutex_);

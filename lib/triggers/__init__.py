@@ -11,10 +11,24 @@ from ..appwindows.triggers import (
     _get_process,
 )
 from .events import EventClosed as _EventClosed
+from .events import EventFocusGained as _EventFocusGained
+from .events import EventFocusLost as _EventFocusLost
+from .events import EventMinimized as _EventMinimized
 from .events import EventMoved as _EventMoved
 from .events import EventResized as _EventResized
+from .events import EventRestored as _EventRestored
+from .events import EventTitleChanged as _EventTitleChanged
 
-_EVENT_TYPES = (_EventMoved, _EventResized, _EventClosed)
+_EVENT_TYPES = (
+    _EventMoved,
+    _EventResized,
+    _EventClosed,
+    _EventTitleChanged,
+    _EventFocusGained,
+    _EventFocusLost,
+    _EventMinimized,
+    _EventRestored,
+)
 _DEPENDENCIES = {
     Window: "window",
     Desktops: "desktops",
@@ -31,7 +45,7 @@ class Handlers:
     def register(self, event_type: type):
         """Register a callback for an event class and inject typed dependencies."""
         if event_type not in _EVENT_TYPES:
-            raise TypeError("event_type must be EventMoved, EventResized, or EventClosed")
+            raise TypeError("event_type must be a supported window event class")
 
         def decorator(callback: Callable[..., Any]) -> Callable[..., Any]:
             signature = inspect.signature(callback)

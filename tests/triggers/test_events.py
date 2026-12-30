@@ -1,6 +1,16 @@
 import pytest
 
-from appwindows.triggers.events import Event, EventClosed, EventMoved, EventResized
+from appwindows.triggers.events import (
+    Event,
+    EventClosed,
+    EventFocusGained,
+    EventFocusLost,
+    EventMinimized,
+    EventMoved,
+    EventResized,
+    EventRestored,
+    EventTitleChanged,
+)
 
 
 @pytest.mark.parametrize(
@@ -9,6 +19,11 @@ from appwindows.triggers.events import Event, EventClosed, EventMoved, EventResi
         (EventMoved, "EventMoved"),
         (EventResized, "EventResized"),
         (EventClosed, "EventClosed"),
+        (EventTitleChanged, "EventTitleChanged"),
+        (EventFocusGained, "EventFocusGained"),
+        (EventFocusLost, "EventFocusLost"),
+        (EventMinimized, "EventMinimized"),
+        (EventRestored, "EventRestored"),
     ],
 )
 def test_event_classes_have_expected_string(event_type, expected):

@@ -9,7 +9,17 @@ from appwindows import (
     Window,
 )
 from appwindows.triggers import Handlers
-from appwindows.triggers.events import Event, EventClosed, EventMoved, EventResized
+from appwindows.triggers.events import (
+    Event,
+    EventClosed,
+    EventFocusGained,
+    EventFocusLost,
+    EventMinimized,
+    EventMoved,
+    EventResized,
+    EventRestored,
+    EventTitleChanged,
+)
 
 
 class FakeHandlersNative:
@@ -22,7 +32,19 @@ class FakeHandlersNative:
         self.callback = callback
 
 
-@pytest.mark.parametrize("event_type", [EventMoved, EventResized, EventClosed])
+@pytest.mark.parametrize(
+    "event_type",
+    [
+        EventMoved,
+        EventResized,
+        EventClosed,
+        EventTitleChanged,
+        EventFocusGained,
+        EventFocusLost,
+        EventMinimized,
+        EventRestored,
+    ],
+)
 def test_handlers_register_accepts_supported_event_types(monkeypatch, event_type):
     native_handlers = FakeHandlersNative()
     monkeypatch.setattr(triggers, "_Handlers", lambda: native_handlers)
