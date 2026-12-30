@@ -2,6 +2,7 @@
 
 #include <X11/Xlib.h>
 #include <X11/Xutil.h>
+#include <X11/Xatom.h>
 
 #include <memory>
 #include <stdexcept>
@@ -10,6 +11,7 @@
 #include "../core/core.h"
 
 #include "window.h"
+#include "x_error_handler.h"
 
 using WindowX = Window;
 
@@ -25,6 +27,79 @@ Display* FinderXServer::open_display() {
 
 std::unique_ptr<std::string> FinderXServer::get_os() const {
   return std::make_unique<std::string>("Linux::X11");
+}
+
+std::shared_ptr<core::Window> FinderXServer::get_active_window() const {
+  std::unique_ptr<Display, decltype(&XCloseDisplay)> display(open_display(), &XCloseDisplay);
+  WindowX root = DefaultRootWindow(display.get());
+  Atom active = XInternAtom(display.get(), "_NET_ACTIVE_WINDOW", True);
+  ScopedXErrorHandler errors(display.get());
+  WindowX id = None;
+  if (active != None) {
+    Atom actual_type = None; int format = 0;
+    unsigned long count = 0, remaining = 0; unsigned char* data = nullptr;
+    const int status = XGetWindowProperty(display.get(), root, active, 0, 1, False,
+        XA_WINDOW, &actual_type, &format, &count, &remaining, &data);
+    if (status == Success && actual_type == XA_WINDOW && format == 32 && count == 1 && data)
+      id = *reinterpret_cast<WindowX*>(data);
+    if (data) XFree(data);
+  }
+  auto eligible = [&](WindowX candidate) {
+    if (candidate == None) return false;
+    XWindowAttributes attrs{};
+    if (!XGetWindowAttributes(display.get(), candidate, &attrs) || attrs.map_state != IsViewable)
+      return false;
+    Atom type = XInternAtom(display.get(), "_NET_WM_WINDOW_TYPE", False);
+    Atom normal = XInternAtom(display.get(), "_NET_WM_WINDOW_TYPE_NORMAL", False);
+    Atom dialog = XInternAtom(display.get(), "_NET_WM_WINDOW_TYPE_DIALOG", False);
+    Atom atom = XInternAtom(display.get(), "ATOM", False);
+    return is_application_window(display.get(), candidate, type, normal, dialog, atom);
+  };
+  errors.sync();
+  if (!eligible(id)) {
+    id = None;
+    WindowX focus = None; int revert = 0;
+    XGetInputFocus(display.get(), &focus, &revert);
+    WindowX current = focus;
+    while (current != None && current != root && !eligible(current)) {
+      WindowX parent = None, query_root = None, *children = nullptr;
+      unsigned int nchildren = 0;
+      if (!XQueryTree(display.get(), current, &query_root, &parent, &children, &nchildren)) {
+        if (children) XFree(children);
+        break;
+      }
+      if (children) XFree(children);
+      current = parent;
+    }
+    if (current != root && eligible(current)) id = current;
+  }
+  errors.sync();
+  if (id == None) return nullptr;
+  return std::make_shared<WindowXServer>(id);
+}
+
+std::shared_ptr<core::Window> FinderXServer::get_window_at(
+    const core::AbsolutePoint& point) const {
+  auto windows = get_all_windows();
+  std::unique_ptr<Display, decltype(&XCloseDisplay)> display(open_display(), &XCloseDisplay);
+  const WindowX root = DefaultRootWindow(display.get());
+  for (auto it = windows.rbegin(); it != windows.rend(); ++it) {
+    auto native = std::dynamic_pointer_cast<WindowXServer>(*it);
+    if (!native) continue;
+    ScopedXErrorHandler errors(display.get());
+    XWindowAttributes attrs{};
+    int x = 0, y = 0;
+    WindowX child = None;
+    const bool got_attrs = XGetWindowAttributes(display.get(), native->get_native_window(), &attrs);
+    const bool translated = got_attrs && attrs.map_state == IsViewable &&
+        XTranslateCoordinates(display.get(), native->get_native_window(), root,
+                              0, 0, &x, &y, &child);
+    errors.sync();
+    if (!translated || errors.error_code() != 0) continue;
+    if (point.get_x() >= x && point.get_x() < x + attrs.width &&
+        point.get_y() >= y && point.get_y() < y + attrs.height) return *it;
+  }
+  return nullptr;
 }
 
 std::vector<std::shared_ptr<core::Window>> FinderXServer::get_all_windows()

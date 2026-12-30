@@ -48,4 +48,60 @@ std::unique_ptr<std::string> FinderMacOS::get_os() const {
   return std::make_unique<std::string>("macos::aqua");
 }
 
+std::shared_ptr<core::Window> FinderMacOS::get_active_window() const {
+  NSRunningApplication* app = [[NSWorkspace sharedWorkspace] frontmostApplication];
+  if (!app) return nullptr;
+  AXUIElementRef app_ref = AXUIElementCreateApplication([app processIdentifier]);
+  if (!app_ref) return nullptr;
+  CFTypeRef focused = nullptr;
+  AXError error = AXUIElementCopyAttributeValue(app_ref, kAXFocusedWindowAttribute, &focused);
+  CFRelease(app_ref);
+  if (error != kAXErrorSuccess || !focused) return nullptr;
+  auto* window_ref = reinterpret_cast<AXUIElementRef>(focused);
+  auto result = std::make_shared<WindowMacOS>(window_ref);
+  CFRelease(focused);
+  return result;
+}
+
+std::shared_ptr<core::Window> FinderMacOS::get_window_at(
+    const core::AbsolutePoint& point) const {
+  AXUIElementRef system = AXUIElementCreateSystemWide();
+  if (!system) return nullptr;
+  AXUIElementRef element = nullptr;
+  AXError error = AXUIElementCopyElementAtPosition(
+      system, static_cast<Float32>(point.get_x()),
+      static_cast<Float32>(point.get_y()), &element);
+  CFRelease(system);
+  if (error != kAXErrorSuccess || !element) return nullptr;
+
+  AXUIElementRef current = element;
+  CFRetain(current);
+  CFRelease(element);
+  std::shared_ptr<core::Window> result;
+  while (current) {
+    CFTypeRef role_value = nullptr;
+    if (AXUIElementCopyAttributeValue(current, kAXRoleAttribute, &role_value) ==
+        kAXErrorSuccess && role_value) {
+      const bool is_window = CFEqual(role_value, kAXWindowRole);
+      CFRelease(role_value);
+      if (is_window) {
+        result = std::make_shared<WindowMacOS>(current);
+        break;
+      }
+    }
+    AXUIElementRef parent = nullptr;
+    if (AXUIElementCopyAttributeValue(current, kAXParentAttribute,
+                                      reinterpret_cast<CFTypeRef*>(&parent)) !=
+            kAXErrorSuccess || !parent) {
+      CFRelease(current);
+      current = nullptr;
+    } else {
+      CFRelease(current);
+      current = parent;
+    }
+  }
+  if (current) CFRelease(current);
+  return result;
+}
+
 }  // namespace appwindows::macos

@@ -15,6 +15,10 @@ class Finder {
   [[nodiscard]]
   virtual std::vector<std::shared_ptr<Window>> get_all_windows() const = 0;
   [[nodiscard]]
+  virtual std::shared_ptr<Window> get_active_window() const = 0;
+  [[nodiscard]]
+  virtual std::shared_ptr<Window> get_window_at(const AbsolutePoint& point) const = 0;
+  [[nodiscard]]
   virtual std::unique_ptr<std::string> get_os() const = 0;
 
   [[nodiscard]] virtual std::vector<std::string> get_all_titles() const {

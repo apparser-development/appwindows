@@ -233,6 +233,12 @@ void bind_finder(py::module &m) {
           "Find all opened windows\n\n"
           "Returns:\n"
           "    list[Window]: Found windows\n\n")
+      .def("get_active_window", &Finder::get_active_window,
+           "Get the currently active application window. Returns None if unavailable.",
+           py::call_guard<py::gil_scoped_release>())
+      .def("get_window_at", &Finder::get_window_at, py::arg("point"),
+           "Find the top eligible visible window at a screen coordinate, or None.",
+           py::call_guard<py::gil_scoped_release>())
       .def(
           "get_all_titles",
           [](const Finder &self) { return self.get_all_titles(); },

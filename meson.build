@@ -60,7 +60,7 @@ if host_machine.system() == 'windows'
     cpp = meson.get_compiler('cpp')
     platform_deps += [cpp.find_library('user32'), cpp.find_library('gdi32'),
                       cpp.find_library('ole32'), cpp.find_library('uuid'),
-                      cpp.find_library('advapi32')]
+                      cpp.find_library('advapi32'), cpp.find_library('dwmapi')]
 
 elif host_machine.system() == 'linux'
     x11_dep = dependency('x11', required: false)

@@ -77,6 +77,14 @@ print(size)            # appwindows.geometry.Size(width=200, height=200)
 | **Relative Geometry** | ❌ | ❌ | ✅ |
 | **Desktops** | ❌ | ❌ | ✅ |
 
+## Finder manual checks
+
+Run these checks in a desktop session where the OS allows Appwindows to inspect windows. On macOS, grant Accessibility access to the terminal or app running the checks. Linux checks currently target X11; Wayland window visibility and stacking depend on the compositor.
+
+1. Open two visible application windows with overlapping screen bounds and bring the second one to the foreground. `get_active_window()` should return the foreground window, and `get_window_at(Point(x, y))` should return the frontmost eligible visible window containing that point.
+2. Move the test point into a visible window, then outside every visible window. `get_window_at(Point(x, y))` should return the containing window for the first point and `None` for the second.
+3. Minimize or hide a window and repeat the lookup over its former bounds. The hidden window should not be returned.
+
 # Donation
 If you'd like to financially support the developers for their work:
 

@@ -28,6 +28,10 @@ class Finder:
         Returns:
             list[Window]: Found windows
         """
+    def get_active_window(self) -> typing.Optional[Window]:
+        """Get the currently active application window, or None if unavailable."""
+    def get_window_at(self, point: geometry.Point) -> typing.Optional[Window]:
+        """Find the top eligible visible window at a screen coordinate, or None."""
     def get_os(self) -> str:
         """
         Get os and graphical shell

@@ -1,6 +1,7 @@
 #include "finder.h"
 
 #include <windows.h>
+#include <dwmapi.h>
 
 #include <memory>
 
@@ -31,6 +32,37 @@ std::vector<std::shared_ptr<core::Window>> FinderWindows::get_all_windows()
       },
       reinterpret_cast<LPARAM>(&result));
   return result;
+}
+
+std::shared_ptr<core::Window> FinderWindows::get_active_window() const {
+  HWND hwnd = GetForegroundWindow();
+  if (!hwnd || !IsWindowVisible(hwnd) || IsIconic(hwnd) ||
+      hwnd == GetShellWindow() || hwnd == GetDesktopWindow()) return nullptr;
+  DWORD cloaked = 0;
+  if (SUCCEEDED(DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, &cloaked, sizeof(cloaked))) && cloaked)
+    return nullptr;
+  return std::make_shared<WindowWindows>(std::make_shared<HWND>(hwnd));
+}
+
+std::shared_ptr<core::Window> FinderWindows::get_window_at(
+    const core::AbsolutePoint& point) const {
+  struct Search { POINT point; std::shared_ptr<core::Window> result; } search{
+      {point.get_x(), point.get_y()}, nullptr};
+  EnumWindows([](HWND hwnd, LPARAM data) {
+    auto& search = *reinterpret_cast<Search*>(data);
+    if (!IsWindowVisible(hwnd) || IsIconic(hwnd) ||
+        hwnd == GetShellWindow() || hwnd == GetDesktopWindow()) return TRUE;
+    DWORD cloaked = 0;
+    if (SUCCEEDED(DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, &cloaked, sizeof(cloaked))) && cloaked)
+      return TRUE;
+    RECT rect{};
+    if (GetWindowRect(hwnd, &rect) && PtInRect(&rect, search.point)) {
+      search.result = std::make_shared<WindowWindows>(std::make_shared<HWND>(hwnd));
+      return FALSE;
+    }
+    return TRUE;
+  }, reinterpret_cast<LPARAM>(&search));
+  return search.result;
 }
 
 }  // namespace appwindows::windows
