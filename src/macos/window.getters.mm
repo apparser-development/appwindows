@@ -38,6 +38,28 @@ AXUIElementRef WindowMacOS::get_window_ref() const {
   return window_ref_;
 }
 
+bool WindowMacOS::is_same_window(const core::Window& other) const noexcept {
+  const auto* mac_window = dynamic_cast<const WindowMacOS*>(&other);
+  return mac_window && window_ref_ && mac_window->window_ref_ &&
+         CFEqual(window_ref_, mac_window->window_ref_);
+}
+
+std::optional<bool> WindowMacOS::is_minimized() const {
+  if (!window_ref_) return std::nullopt;
+  CFTypeRef value = nullptr;
+  const AXError error = AXUIElementCopyAttributeValue(
+      window_ref_, CFSTR("AXMinimized"), &value);
+  if (error != kAXErrorSuccess || !value) {
+    if (value) CFRelease(value);
+    return std::nullopt;
+  }
+  std::optional<bool> result;
+  if (CFGetTypeID(value) == CFBooleanGetTypeID())
+    result = CFBooleanGetValue(static_cast<CFBooleanRef>(value));
+  CFRelease(value);
+  return result;
+}
+
 std::unique_ptr<bool> WindowMacOS::is_valid() const {
   if (!window_ref_)
     return std::make_unique<bool>(false);

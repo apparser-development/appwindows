@@ -11,6 +11,18 @@
 
 namespace appwindows::windows {
 
+bool WindowWindows::is_same_window(const core::Window& other) const noexcept {
+  const auto* windows_window = dynamic_cast<const WindowWindows*>(&other);
+  return windows_window && get_hwnd() != nullptr &&
+         get_hwnd() == windows_window->get_hwnd();
+}
+
+std::optional<bool> WindowWindows::is_minimized() const {
+  const HWND hwnd = get_hwnd();
+  if (!hwnd || !IsWindow(hwnd)) return std::nullopt;
+  return IsIconic(hwnd) == TRUE;
+}
+
 std::unique_ptr<bool> WindowWindows::is_valid() const {
   return std::make_unique<bool>(IsWindow(*window_) != FALSE);
 }

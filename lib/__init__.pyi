@@ -154,6 +154,16 @@ class Window:
         Raises:
             appwindows.exceptions.WindowDoesNotValidException: If window is invalid
         """
+    def is_minimized(self) -> typing.Optional[bool]:
+        """Return minimized state, or None when the platform cannot determine it.
+
+        Raises WindowDoesNotValidException if the window is invalid.
+        """
+    def is_active(self) -> bool:
+        """Return whether this window is currently active.
+
+        Raises WindowDoesNotValidException if the window is invalid.
+        """
     @typing.overload
     def move(self, point: geometry.Point) -> None:
         """

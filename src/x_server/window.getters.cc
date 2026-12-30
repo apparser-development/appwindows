@@ -21,6 +21,114 @@ namespace py = pybind11;
 
 namespace appwindows::x_server {
 
+bool WindowXServer::is_same_window(const core::Window& other) const noexcept {
+  const auto* x_window = dynamic_cast<const WindowXServer*>(&other);
+  return x_window && window_ != None && window_ == x_window->window_;
+}
+
+std::optional<bool> WindowXServer::is_minimized() const {
+  std::unique_ptr<Display, decltype(&XCloseDisplay)> display(
+      FinderXServer::open_display(), &XCloseDisplay);
+  ScopedXErrorHandler errors(display.get());
+
+  // ICCCM WM_STATE is authoritative when present.
+  const Atom wm_state = XInternAtom(display.get(), "WM_STATE", True);
+  if (wm_state != None) {
+    Atom actual_type = None;
+    int actual_format = 0;
+    unsigned long nitems = 0, bytes_after = 0;
+    unsigned char* data = nullptr;
+    const int status = XGetWindowProperty(
+        display.get(), window_, wm_state, 0, 2, False, wm_state,
+        &actual_type, &actual_format, &nitems, &bytes_after, &data);
+    bool has_wm_state = false;
+    long state = WithdrawnState;
+    if (status == Success && actual_type == wm_state && actual_format == 32 &&
+        nitems >= 1 && data) {
+      state = *reinterpret_cast<long*>(data);
+      has_wm_state = true;
+    }
+    if (data) XFree(data);
+    errors.sync();
+    if (errors.error_code() != 0) return std::nullopt;
+    if (has_wm_state && state == IconicState) return true;
+    if (has_wm_state && state == NormalState) return false;
+  }
+
+  // Some window managers only expose the EWMH hidden state.
+  const Atom net_wm_state = XInternAtom(display.get(), "_NET_WM_STATE", True);
+  const Atom hidden = XInternAtom(display.get(), "_NET_WM_STATE_HIDDEN", True);
+  if (net_wm_state == None || hidden == None) {
+    errors.sync();
+    return std::nullopt;
+  }
+  Atom actual_type = None;
+  int actual_format = 0;
+  unsigned long nitems = 0, bytes_after = 0;
+  unsigned char* data = nullptr;
+  const int status = XGetWindowProperty(
+      display.get(), window_, net_wm_state, 0, 1024, False, XA_ATOM,
+      &actual_type, &actual_format, &nitems, &bytes_after, &data);
+  errors.sync();
+  if (status != Success || errors.error_code() != 0 ||
+      !((actual_type == XA_ATOM && actual_format == 32 &&
+         (nitems == 0 || data)) ||
+        (actual_type == None && nitems == 0))) {
+    if (data) XFree(data);
+    return std::nullopt;
+  }
+
+  // _NET_WM_STATE_HIDDEN can also describe a window on another desktop.
+  // Only treat it as minimized when the window is on the current desktop (or
+  // on all desktops). If either desktop property is unavailable, the fallback
+  // result is ambiguous.
+  const Atom net_wm_desktop = XInternAtom(display.get(), "_NET_WM_DESKTOP", True);
+  const Atom current_desktop = XInternAtom(display.get(), "_NET_CURRENT_DESKTOP", True);
+  const XWindow root = XDefaultRootWindow(display.get());
+  auto read_desktop = [&](XWindow target, Atom property) -> std::optional<unsigned long> {
+    if (property == None) return std::nullopt;
+    Atom desktop_type = None;
+    int desktop_format = 0;
+    unsigned long desktop_count = 0, desktop_bytes_after = 0;
+    unsigned char* desktop_data = nullptr;
+    const int desktop_status = XGetWindowProperty(
+        display.get(), target, property, 0, 1, False, XA_CARDINAL,
+        &desktop_type, &desktop_format, &desktop_count, &desktop_bytes_after,
+        &desktop_data);
+    if (desktop_status != Success || desktop_type != XA_CARDINAL ||
+        desktop_format != 32 || desktop_count != 1 || !desktop_data) {
+      if (desktop_data) XFree(desktop_data);
+      return std::nullopt;
+    }
+    const auto value = *reinterpret_cast<unsigned long*>(desktop_data);
+    XFree(desktop_data);
+    return value;
+  };
+  const auto window_desktop = read_desktop(window_, net_wm_desktop);
+  const auto active_desktop = read_desktop(root, current_desktop);
+  errors.sync();
+  if (errors.error_code() != 0) {
+    XFree(data);
+    return std::nullopt;
+  }
+  if (!window_desktop || !active_desktop) {
+    XFree(data);
+    return std::nullopt;
+  }
+  constexpr unsigned long all_desktops = 0xFFFFFFFFUL;
+  if (*window_desktop != all_desktops && *window_desktop != *active_desktop) {
+    XFree(data);
+    return std::nullopt;
+  }
+
+  const auto* atoms = reinterpret_cast<const Atom*>(data);
+  bool is_hidden = false;
+  for (unsigned long i = 0; i < nitems; ++i)
+    if (atoms[i] == hidden) { is_hidden = true; break; }
+  XFree(data);
+  return is_hidden;
+}
+
 std::unique_ptr<bool> WindowXServer::is_valid() const {
   std::unique_ptr<Display, decltype(&XCloseDisplay)> display(
       FinderXServer::open_display(), &XCloseDisplay);

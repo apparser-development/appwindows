@@ -1,11 +1,19 @@
 #include "base_window.h"
 
-#include "base_desktops.h"
-#include "base_monitors.h"
+#include "base_finder.h"
 #include "exceptions/window_does_not_valid.h"
 #include "platform.h"
+#include "base_desktops.h"
+#include "base_monitors.h"
 
 namespace appwindows::core {
+
+bool Window::is_active() const {
+  const auto valid = is_valid();
+  if (!valid || !*valid) throw exceptions::WindowDoesNotValidException();
+  const auto active_window = appwindows::get_finder()->get_active_window();
+  return active_window && is_same_window(*active_window);
+}
 
 void Window::move(const RelativePoint& point, bool use_monitor) {
   const auto valid = is_valid();

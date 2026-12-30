@@ -3,6 +3,7 @@
 #include <pybind11/numpy.h>
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -19,6 +20,9 @@ namespace appwindows::core {
 class Window {
  public:
   virtual ~Window() = default;
+  [[nodiscard]] virtual bool is_same_window(const Window& other) const noexcept = 0;
+  [[nodiscard]] virtual std::optional<bool> is_minimized() const = 0;
+  [[nodiscard]] bool is_active() const;
   [[nodiscard]] virtual std::unique_ptr<QuadPoints> get_points() = 0;
   [[nodiscard]] virtual std::unique_ptr<std::string> get_title() const = 0;
   [[nodiscard]] virtual std::unique_ptr<AbsoluteSize> get_size() const = 0;

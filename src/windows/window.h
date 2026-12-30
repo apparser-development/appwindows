@@ -16,6 +16,8 @@ class WindowWindows final : public core::Window {
   [[nodiscard]] py::array_t<unsigned char> get_screenshot() override;
   [[nodiscard]] std::unique_ptr<int> get_process_id() const override;
   [[nodiscard]] std::unique_ptr<bool> is_valid() const override;
+  [[nodiscard]] bool is_same_window(const core::Window& other) const noexcept override;
+  [[nodiscard]] std::optional<bool> is_minimized() const override;
   [[nodiscard]] HWND get_hwnd() const noexcept { return window_ ? *window_ : nullptr; }
 
   [[nodiscard]] std::unique_ptr<core::AbsoluteSize> get_min_size() override;

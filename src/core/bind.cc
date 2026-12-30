@@ -108,6 +108,24 @@ void bind_window(py::module &m) {
           "    appwindows.exceptions.WindowDoesNotValidException: If window is "
           "invalid")
       .def(
+          "is_minimized",
+          [](const Window &self) -> std::optional<bool> {
+            const auto valid = self.is_valid();
+            if (!valid || !*valid)
+              throw exceptions::WindowDoesNotValidException();
+            return self.is_minimized();
+          },
+          "Get whether the window is minimized. Returns None if the native "
+          "window system cannot determine its minimized state. Raises "
+          "WindowDoesNotValidException if the window is invalid.",
+          py::call_guard<py::gil_scoped_release>())
+      .def(
+          "is_active",
+          &Window::is_active,
+          "Return whether this is the currently active window. Raises "
+          "WindowDoesNotValidException if this window is invalid.",
+          py::call_guard<py::gil_scoped_release>())
+      .def(
           "get_size",
           [](const Window &self) {
             auto size = self.get_size();
