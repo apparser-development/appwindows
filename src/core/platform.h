@@ -15,5 +15,6 @@ std::shared_ptr<core::Desktops> get_desktops();
 std::shared_ptr<core::Monitors> get_monitors();
 std::shared_ptr<triggers::Process> get_process();
 std::shared_ptr<core::App> create_app(std::string path);
+std::shared_ptr<core::App> create_app(int pid);
 
 }  // namespace appwindows

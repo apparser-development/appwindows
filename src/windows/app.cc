@@ -63,12 +63,22 @@ class WindowsApp final : public core::App {
   explicit WindowsApp(std::string path) : path_(std::move(path)) {
     if (path_.empty()) throw std::invalid_argument("path must not be empty");
   }
+  explicit WindowsApp(int pid) : attached_(true), process_id_(static_cast<DWORD>(pid)) {
+    if (pid <= 0) throw std::invalid_argument("pid must be positive");
+    process_ = OpenProcess(SYNCHRONIZE | PROCESS_TERMINATE, FALSE, process_id_);
+    if (!process_) throw std::system_error(GetLastError(), std::system_category(), "OpenProcess failed");
+    if (WaitForSingleObject(process_, 0) != WAIT_TIMEOUT) {
+      CloseHandle(process_); process_ = nullptr;
+      throw std::invalid_argument("process is not running");
+    }
+  }
   ~WindowsApp() override {
     if (process_) CloseHandle(process_);
   }
 
   void start() override {
     std::lock_guard<std::mutex> lock(mutex_);
+    if (attached_) throw std::logic_error("cannot start an attached process");
     if (path_.find('\0') != std::string::npos) throw std::invalid_argument("path contains NUL");
     if (process_) {
       if (WaitForSingleObject(process_, 0) == WAIT_TIMEOUT)
@@ -97,6 +107,8 @@ class WindowsApp final : public core::App {
 
   void stop() override {
     std::lock_guard<std::mutex> lock(mutex_);
+    if (attached_ && process_id_ == GetCurrentProcessId())
+      throw std::logic_error("refusing to stop the current process");
     if (!process_) return;
     if (WaitForSingleObject(process_, 0) == WAIT_TIMEOUT) {
       CloseWindowsContext context{process_id_, false};
@@ -137,6 +149,7 @@ class WindowsApp final : public core::App {
 
  private:
   std::string path_;
+  bool attached_ = false;
   mutable std::mutex mutex_;
   HANDLE process_ = nullptr;
   DWORD process_id_ = 0;
@@ -146,5 +159,6 @@ class WindowsApp final : public core::App {
 std::shared_ptr<core::App> create_app(std::string path) {
   return std::make_shared<WindowsApp>(std::move(path));
 }
+std::shared_ptr<core::App> create_app(int pid) { return std::make_shared<WindowsApp>(pid); }
 
 }  // namespace appwindows::windows

@@ -17,15 +17,36 @@
 #include <sys/types.h>
 #include <sys/wait.h>
 #include <unistd.h>
+#include <poll.h>
+#ifndef __APPLE__
+#include <sys/syscall.h>
+#if defined(SYS_pidfd_open) && defined(SYS_pidfd_send_signal)
+#define APPWINDOWS_HAVE_PIDFD 1
+#elif defined(__NR_pidfd_open) && defined(__NR_pidfd_send_signal)
+#define SYS_pidfd_open __NR_pidfd_open
+#define SYS_pidfd_send_signal __NR_pidfd_send_signal
+#define APPWINDOWS_HAVE_PIDFD 1
+#elif defined(__linux__) && defined(__x86_64__) && !defined(__ILP32__)
+#define SYS_pidfd_open 434
+#define SYS_pidfd_send_signal 424
+#define APPWINDOWS_HAVE_PIDFD 1
+#elif defined(__linux__) && defined(__aarch64__)
+#define SYS_pidfd_open 434
+#define SYS_pidfd_send_signal 424
+#define APPWINDOWS_HAVE_PIDFD 1
+#endif
+#endif
 #ifdef __APPLE__
 #include <libproc.h>
 #include <sys/proc_info.h>
+#include <sys/proc.h>
 #else
 #include <charconv>
 #endif
 
 #include "../core/platform.h"
 #include "../core/exceptions/window_does_not_valid.h"
+#include "../core/exceptions/not_implemented.h"
 #include "../core/process_tree.h"
 #ifdef __APPLE__
 #include <crt_externs.h>
@@ -194,8 +215,126 @@ class PosixApp final : public core::App {
   std::shared_ptr<State> state_ = std::make_shared<State>();
 };
 
+// An attached process is observed but never reaped: it is not our child.
+class AttachedPosixApp final : public core::App {
+ public:
+  explicit AttachedPosixApp(int pid) : pid_(pid) {
+    if (pid <= 0) throw std::invalid_argument("pid must be positive");
+#ifdef __APPLE__
+    proc_bsdinfo info{};
+    if (proc_pidinfo(pid_, PROC_PIDTBSDINFO, 0, &info, sizeof(info)) != sizeof(info))
+      throw std::invalid_argument("process does not exist or is not accessible");
+    start_sec_ = info.pbi_start_tvsec;
+    start_usec_ = info.pbi_start_tvusec;
+#else
+#ifdef APPWINDOWS_HAVE_PIDFD
+    fd_ = static_cast<int>(syscall(SYS_pidfd_open, pid_, 0));
+    if (fd_ < 0) throw std::system_error(errno, std::generic_category(), "pidfd_open failed");
+#else
+    throw core::exceptions::NotImplementedException("attached process control requires Linux pidfd support");
+#endif
+#endif
+    try {
+      if (!running()) throw std::invalid_argument("process is not running");
+    } catch (...) {
+#ifndef __APPLE__
+      close(fd_);
+#endif
+      throw;
+    }
+  }
+  ~AttachedPosixApp() override {
+#ifndef __APPLE__
+    if (fd_ >= 0) close(fd_);
+#endif
+  }
+  void start() override { throw std::logic_error("cannot start an attached process"); }
+  void stop() override {
+    std::lock_guard<std::mutex> guard(mutex_);
+    if (pid_ == getpid()) throw std::logic_error("refusing to stop the current process");
+    if (!running()) return;
+#ifdef __APPLE__
+    if (!same_process()) return;
+    if (kill(pid_, SIGTERM) < 0 && errno != ESRCH)
+      throw std::system_error(errno, std::generic_category(), "kill failed");
+#else
+#ifdef APPWINDOWS_HAVE_PIDFD
+    if (syscall(SYS_pidfd_send_signal, fd_, SIGTERM, nullptr, 0) < 0 && errno != ESRCH)
+      throw std::system_error(errno, std::generic_category(), "pidfd_send_signal failed");
+#else
+    throw core::exceptions::NotImplementedException("attached process control requires Linux pidfd support");
+#endif
+#endif
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+    while (running() && std::chrono::steady_clock::now() < deadline)
+      std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    if (!running()) return;
+#ifdef __APPLE__
+    // macOS has no pidfd. Recheck the process start timestamp immediately before signaling.
+    if (!same_process()) return;
+    if (kill(pid_, SIGKILL) < 0 && errno != ESRCH)
+      throw std::system_error(errno, std::generic_category(), "kill failed");
+#else
+#ifdef APPWINDOWS_HAVE_PIDFD
+    if (syscall(SYS_pidfd_send_signal, fd_, SIGKILL, nullptr, 0) < 0 && errno != ESRCH)
+      throw std::system_error(errno, std::generic_category(), "pidfd_send_signal failed");
+#else
+    throw core::exceptions::NotImplementedException("attached process control requires Linux pidfd support");
+#endif
+#endif
+    const auto kill_deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+    while (running() && std::chrono::steady_clock::now() < kill_deadline)
+      std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    if (running()) throw std::system_error(ETIMEDOUT, std::generic_category(), "process did not exit after SIGKILL");
+  }
+  std::vector<std::shared_ptr<core::Window>> get_windows() const override {
+    if (!running()) return {};
+    const auto pids = core::process_descendants(pid_, process_parents());
+    std::vector<std::shared_ptr<core::Window>> result;
+    for (auto& window : appwindows::get_finder()->get_all_windows()) {
+      try {
+        auto window_pid = window->get_process_id();
+        if (window_pid && pids.find(*window_pid) != pids.end()) result.push_back(std::move(window));
+      } catch (const core::exceptions::WindowDoesNotValidException&) {}
+    }
+    return running() ? result : std::vector<std::shared_ptr<core::Window>>{};
+  }
+  core::App::LaunchState get_launch_state() const override { return {0, running()}; }
+ private:
+  bool running() const {
+#ifdef __APPLE__
+    return same_process();
+#else
+#ifdef APPWINDOWS_HAVE_PIDFD
+    pollfd descriptor{fd_, POLLIN, 0};
+    int result;
+    do { result = poll(&descriptor, 1, 0); } while (result < 0 && errno == EINTR);
+    if (result < 0) throw std::system_error(errno, std::generic_category(), "poll pidfd failed");
+    return result == 0;
+#else
+    return false;
+#endif
+#endif
+  }
+#ifdef __APPLE__
+  bool same_process() const {
+    proc_bsdinfo info{};
+    return proc_pidinfo(pid_, PROC_PIDTBSDINFO, 0, &info, sizeof(info)) == sizeof(info) &&
+           info.pbi_status != SZOMB &&
+           info.pbi_start_tvsec == start_sec_ && info.pbi_start_tvusec == start_usec_;
+  }
+  uint64_t start_sec_ = 0;
+  uint64_t start_usec_ = 0;
+#else
+  int fd_ = -1;
+#endif
+  int pid_;
+  mutable std::mutex mutex_;
+};
+
 std::shared_ptr<core::App> create_app(std::string path) {
   return std::make_shared<PosixApp>(std::move(path));
 }
+std::shared_ptr<core::App> create_app(int pid) { return std::make_shared<AttachedPosixApp>(pid); }
 
 }  // namespace appwindows::posix

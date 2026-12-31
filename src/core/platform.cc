@@ -24,6 +24,8 @@
 namespace appwindows {
 namespace windows { std::shared_ptr<core::App> create_app(std::string path); }
 namespace posix { std::shared_ptr<core::App> create_app(std::string path); }
+namespace windows { std::shared_ptr<core::App> create_app(int pid); }
+namespace posix { std::shared_ptr<core::App> create_app(int pid); }
 std::shared_ptr<core::Desktops> get_desktops() {
 #ifdef WINDOWS_USED
   return std::make_shared<windows::DesktopsWindows>();
@@ -69,6 +71,16 @@ std::shared_ptr<core::App> create_app(std::string path) {
   return windows::create_app(std::move(path));
 #elif X_SERVER_USED || MACOS_USED
   return posix::create_app(std::move(path));
+#else
+#error "Unsupported platform"
+#endif
+}
+
+std::shared_ptr<core::App> create_app(int pid) {
+#ifdef WINDOWS_USED
+  return windows::create_app(pid);
+#elif X_SERVER_USED || MACOS_USED
+  return posix::create_app(pid);
 #else
 #error "Unsupported platform"
 #endif

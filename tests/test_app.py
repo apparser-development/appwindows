@@ -1,5 +1,6 @@
 import os
 import shutil
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -45,6 +46,54 @@ def test_app_start_stop_and_restart(long_running_executable):
 
 def test_app_has_no_windows_before_start():
     app = App(sys.executable)
+    assert app.get_windows() == []
+
+
+def test_app_attaches_to_pid_and_does_not_launch_it():
+    child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+    app = None
+    try:
+        app = App(child.pid)
+        with pytest.raises(RuntimeError, match="attach|start|running"):
+            app.start()
+        app.stop()
+        assert child.wait(timeout=5) is not None
+    finally:
+        if child.poll() is None:
+            child.terminate()
+            child.wait(timeout=5)
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="the controlled external window fixture uses yad")
+def test_app_attaches_to_window_owner_process():
+    if not shutil.which("yad") or not os.environ.get("DISPLAY"):
+        pytest.skip("yad and an X display are required")
+    from window_creators import get_creator
+
+    creator = get_creator()
+    try:
+        title = "appwindows-attach-owner-test"
+        creator.create_window(title)
+        window = get_finder().get_window_by_title(title)
+        assert window is not None
+        app = App(window)
+        windows = app.get_windows()
+        assert any(item.get_title() == title for item in windows)
+        assert window.get_process_id() in {item.get_process_id() for item in windows}
+        with pytest.raises(RuntimeError, match="attach|start|running"):
+            app.start()
+    finally:
+        creator.cleanup()
+
+
+@pytest.mark.parametrize("pid", [0, -1, 2**31, 2**100, True, False, 1.5, "123"])
+def test_app_rejects_invalid_pid(pid):
+    with pytest.raises((TypeError, ValueError)):
+        App(pid=pid)
+
+
+def test_app_preserves_path_keyword():
+    app = App(path=sys.executable)
     assert app.get_windows() == []
 
 

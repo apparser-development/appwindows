@@ -287,14 +287,23 @@ class Window:
             appwindows.exceptions.WindowDoesNotValidException: If window is invalid
         """
 class App:
-    """Controller for an application process started from an executable path."""
+    """Control a launched process or attach to one using its window or PID.
+
+    Attached controllers cannot start the process. ``stop()`` stops the root
+    process, and ``get_windows()`` includes its current descendants.
+    """
+    @typing.overload
     def __init__(self, path: str) -> None: ...
+    @typing.overload
+    def __init__(self, window: Window) -> None: ...
+    @typing.overload
+    def __init__(self, pid: int) -> None: ...
     def start(self) -> None:
-        """Launch the application. Raises RuntimeError if it is already running."""
+        """Launch the application. Attached controllers raise RuntimeError."""
     def stop(self) -> None:
-        """Request a graceful stop, then force-stop after a bounded wait if needed."""
+        """Stop the controlled root process. Stopping the current process raises RuntimeError."""
     def get_windows(self) -> list[Window]:
-        """Enumerate windows owned by the launched process and its current descendants."""
+        """Enumerate windows owned by the controlled process and its current descendants."""
 
 def get_finder() -> Finder:
     """

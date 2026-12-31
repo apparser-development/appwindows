@@ -3,6 +3,7 @@
 #include <pybind11/numpy.h>
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
+#include <limits>
 
 #include "./exceptions/window_does_not_valid.h"
 #include "base_finder.h"
@@ -20,12 +21,30 @@ void bind_app(py::module &m) {
   py::class_<App, std::shared_ptr<App>>(m, "App", "A launched application process")
       .def(py::init([](std::string path) { return appwindows::create_app(std::move(path)); }),
            py::arg("path"), "Create an application controller for an executable path.")
-      .def("start", &App::start, "Launch the application.", py::call_guard<py::gil_scoped_release>())
+      .def(py::init([](const Window &window) {
+             const auto pid = window.get_process_id();
+             if (!pid || *pid <= 0) throw exceptions::WindowDoesNotValidException();
+             return appwindows::create_app(*pid);
+           }), py::arg("window"), "Attach an application controller to a window's owner process.")
+      .def(py::init([](py::object value) {
+             if (py::isinstance<py::bool_>(value) || !py::isinstance<py::int_>(value))
+               throw py::type_error("App expects a path, Window, or positive process ID");
+             int overflow = 0;
+             const auto pid = PyLong_AsLongLongAndOverflow(value.ptr(), &overflow);
+             if (overflow || PyErr_Occurred()) {
+               PyErr_Clear();
+               throw py::value_error("process ID must be between 1 and INT_MAX");
+             }
+             if (pid <= 0 || pid > std::numeric_limits<int>::max())
+               throw py::value_error("process ID must be between 1 and INT_MAX");
+             return appwindows::create_app(static_cast<int>(pid));
+           }), py::arg("pid"), "Attach an application controller to a process ID.")
+      .def("start", &App::start, "Launch the application. Attached controllers cannot start their process.", py::call_guard<py::gil_scoped_release>())
       .def("stop", &App::stop,
-           "Request a graceful stop, then force-stop the launched process after a bounded wait if needed.",
+           "Request a graceful stop of the controlled root process, then force-stop after a bounded wait if needed.",
            py::call_guard<py::gil_scoped_release>())
       .def("get_windows", &App::get_windows,
-           "Get windows owned by the launched process or its current descendants, enumerated on demand.",
+           "Get windows owned by the controlled process or its current descendants, enumerated on demand.",
            py::call_guard<py::gil_scoped_release>());
 }
 
